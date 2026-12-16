@@ -1,5 +1,15 @@
 const $ = (selector) => document.querySelector(selector)
-const TIPOS = { imagen: 'Imagen', gif: 'GIF', video: 'Vídeo', audio: 'Audio', texto: 'Texto' }
+const TIPOS = { imagen: 'Imagen', gif: 'GIF', video: 'Vídeo', audio: 'Audio', texto: 'Texto', archivo: 'Archivo' }
+const urlsDeVista = new Set()
+const medida = new Intl.NumberFormat('es', { style: 'unit', unit: 'megabyte', maximumFractionDigits: 2 })
+const videosVisibles = new IntersectionObserver((entradas, observador) => {
+  for (const { isIntersecting, target } of entradas) {
+    if (isIntersecting) {
+      observador.unobserve(target)
+      target.src = target.dataset.src
+    }
+  }
+})
 let vista = null, revision = 0, modelo, tipo = ''
 const seleccion = new Set()
 const menu = $('#menu')
@@ -9,7 +19,7 @@ const informar = (texto) => { $('#estado').textContent = texto }
 
 async function pedir(grabo, datos) {
   const r = await chrome.runtime.sendMessage({ grabo, ...datos })
-  if (r.error) throw new Error(r.error)
+  if (!r || r.error) throw new Error(r?.error || 'Vuelve a cargar Grabo e inténtalo de nuevo.')
 }
 
 function elemento(etiqueta, texto) {
@@ -79,7 +89,7 @@ const otrasCarpetas = (carpeta) => modelo.carpetas.filter((c) => c !== carpeta)
 async function mover(claves, nombre) {
   await pedir('mover', { claves, nombre })
   claves.forEach((clave) => seleccion.delete(clave))
-  await leer()
+  await leer(true)
   informar(claves.length === 1 ? 'Recurso movido a ' + nombre + '.' : claves.length + ' recursos movidos a ' + nombre + '.')
 }
 
@@ -88,7 +98,7 @@ async function quitar(claves) {
     'Las entradas se quitarán de la Biblioteca. Los archivos descargados seguirán en tu equipo.')) return
   await pedir('eliminar', { claves })
   claves.forEach((clave) => seleccion.delete(clave))
-  await leer()
+  await leer(true)
   informar('Selección quitada de la Biblioteca.')
 }
 
@@ -99,7 +109,7 @@ async function quitarCarpeta(nombre, destino) {
   await pedir('eliminar-carpeta', { nombre, destino })
   vista = destino || null
   seleccion.clear()
-  await leer()
+  await leer(true)
   informar('Carpeta eliminada.')
 }
 
@@ -142,6 +152,64 @@ function pintarCarpetas() {
   $('#seleccionar').textContent = vista ? 'Seleccionar toda la carpeta' : 'Seleccionar todo'
 }
 
+function urlDeVista(blob) {
+  const url = URL.createObjectURL(blob)
+  urlsDeVista.add(url)
+  return url
+}
+
+async function pintarVista(fila, clave, r, nombre, acciones) {
+  const local = r.vistaLocal ? await datosDeVista('readonly', (almacen) => almacen.get(clave)).catch(() => null) : null
+  if (!fila.isConnected) return
+  const portada = local?.portada ? urlDeVista(local.portada) :
+    /^(https?:|data:image\/(jpeg|png|gif|webp|avif|bmp)[;,])/i.test(r.preview) ? r.preview : ''
+  const copia = local?.media ? urlDeVista(local.media) : ''
+  const video = r.tipo === 'video'
+  const origen = r.reproducir || (r.tipo === 'video' && /\.(mp4|webm|mov|m4v|ogv)([?#]|$)/i.test(r.recurso) ? r.recurso : '')
+  const remoto = /^https?:\/\//i.test(origen) ? origen : ''
+
+  function imagen(src) {
+    const img = elemento('img')
+    img.alt = ''
+    img.loading = 'lazy'
+    img.referrerPolicy = 'no-referrer'
+    img.className = 'preview'
+    img.addEventListener('error', () => img.remove(), { once: true })
+    img.src = src
+    return img
+  }
+
+  if ((video || r.tipo === 'audio') && (copia || remoto)) {
+    const medio = elemento(video ? 'video' : 'audio')
+    medio.className = video ? 'preview' : 'audio-preview'
+    medio.controls = true
+    medio.preload = 'metadata'
+    medio.setAttribute('aria-label', nombre)
+    if (video) {
+      medio.muted = medio.defaultMuted = true
+      medio.autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches
+      medio.loop = medio.playsInline = true
+      if (portada) medio.poster = portada
+      medio.dataset.src = copia || remoto
+      videosVisibles.observe(medio)
+    } else medio.src = copia || remoto
+    medio.onerror = () => {
+      if (remoto && copia && medio.src === copia) medio.src = remoto
+      else if (portada) medio.replaceWith(imagen(portada))
+      else medio.remove()
+    }
+    fila.prepend(medio)
+  } else if (portada || (copia && ['imagen', 'gif'].includes(r.tipo))) {
+    fila.prepend(imagen(portada || copia))
+  }
+  if (r.importado && copia) {
+    const guardar = elemento('a', 'Descargar archivo')
+    guardar.href = copia
+    guardar.download = nombre
+    acciones.prepend(guardar)
+  }
+}
+
 function tarjeta([clave, r]) {
   const fila = elemento('li')
   const datos = elemento('div')
@@ -152,22 +220,18 @@ function tarjeta([clave, r]) {
   const etiqueta = elemento('p', [TIPOS[r.tipo], r.carpeta].join(' · '))
   etiqueta.className = 'etiqueta'
   datos.append(etiqueta, elemento('h2', nombre), elemento('p', fecha.format(r.fecha)))
-  if (r.preview && /^(https?:|data:image\/(jpeg|png|gif|webp|avif|bmp)[;,])/i.test(r.preview)) {
-    const imagen = document.createElement('img')
-    imagen.alt = ''
-    imagen.loading = 'lazy'
-    imagen.referrerPolicy = 'no-referrer'
-    imagen.className = 'preview'
-    imagen.addEventListener('error', () => imagen.remove(), { once: true })
-    imagen.src = r.preview
-    fila.append(imagen)
+  if (r.importado) {
+    const detalle = [r.formato, medida.format(r.bytes / 1000000)].filter(Boolean).join(' · ')
+    datos.append(elemento('p', detalle))
   }
   if (r.extracto) {
     const extracto = elemento('p', r.extracto)
     extracto.className = 'extracto'
     if (r.extracto.length > 260) {
       const detalles = document.createElement('details')
-      detalles.append(elemento('summary', 'Leer texto'), extracto)
+      const resumen = elemento('summary', 'Leer texto')
+      detalles.append(resumen, extracto)
+      datos.append(elemento('p', r.extracto.slice(0, 140).trimEnd() + '…'))
       datos.append(detalles)
     } else {
       datos.append(extracto)
@@ -189,12 +253,12 @@ function tarjeta([clave, r]) {
     acciones.append(boton('Mostrar en carpeta', () => chrome.downloads.show(r.id)))
   } else if (r.archivo) {
     acciones.append(boton('Mostrar en carpeta', () => pedir('mostrar', { clave })))
-  } else if (!r.marcador) {
+  } else if (!r.marcador && !r.importado) {
     const estado = descarga?.state === 'in_progress' ? 'Descargando…' :
       descarga?.state === 'interrupted' ? 'Descarga interrumpida' : 'Archivo sin registro en Chrome'
     datos.append(elemento('p', estado))
   }
-  if (r.extracto) acciones.append(boton('Copiar texto', () => navigator.clipboard.writeText(r.extracto)))
+  if (r.extracto && !r.archivo && !r.importado) acciones.append(boton('Copiar texto', () => navigator.clipboard.writeText(r.extracto)))
   const opciones = boton('Acciones', () => mostrarMenu(opciones, [
     ...otrasCarpetas(r.carpeta).map((c) => ['Mover a «' + c + '»', () => mover([clave], c)]),
     ['Quitar de la biblioteca', () => quitar([clave]), 'peligro'],
@@ -213,6 +277,7 @@ function tarjeta([clave, r]) {
     pintarSeleccion()
   }
   fila.append(datos, acciones, check)
+  queueMicrotask(() => pintarVista(fila, clave, r, nombre, acciones))
   return fila
 }
 
@@ -221,19 +286,25 @@ function pintarRecursos() {
   const items = itemsEnCarpeta().filter(([, r]) => (!tipo || r.tipo === tipo) &&
     [r.nombre, r.titulo, r.fuente, r.extracto, r.carpeta].filter(Boolean).join(' ').toLocaleLowerCase('es').includes(buscar))
   $('#resumen').textContent = items.length === 1 ? '1 recurso' : items.length + ' recursos'
+  videosVisibles.disconnect()
+  for (const url of urlsDeVista) URL.revokeObjectURL(url)
+  urlsDeVista.clear()
   $('#recursos').replaceChildren(...(items.length ? items.map(tarjeta) : [elemento('li', buscar || tipo
     ? 'No hay coincidencias.' : 'Guarda un recurso desde una página o selecciona texto y elige «Guardar selección en Grabo».')]))
   pintarSeleccion()
 }
 
-async function leer() {
+async function leer(forzar = false) {
   const turno = ++revision
   const datos = await chrome.storage.local.get()
   const items = Object.entries(datos).filter(([clave]) => clave.startsWith('recurso-')).sort((a, b) => b[1].fecha - a[1].fecha)
   const descargas = await Promise.all(items.filter(([, r]) => r.id !== undefined)
     .map(async ([, r]) => [r.id, (await chrome.downloads.search({ id: r.id }))[0]]))
   if (turno !== revision) return
-  modelo = { items, descargas: new Map(descargas), carpetas: datos.carpetas || ['General'], activa: datos.activa || 'General' }
+  const siguiente = { items, descargas: new Map(descargas), carpetas: datos.carpetas || ['General'], activa: datos.activa || 'General' }
+  const firma = JSON.stringify([items, descargas, siguiente.carpetas, siguiente.activa])
+  if (!forzar && modelo?.firma === firma) return
+  modelo = { ...siguiente, firma }
   if (vista && !modelo.carpetas.includes(vista)) vista = null
   const vigentes = new Set(itemsEnCarpeta().map(([clave]) => clave))
   for (const clave of seleccion) if (!vigentes.has(clave)) seleccion.delete(clave)
@@ -250,8 +321,33 @@ $('#nueva').onsubmit = async (e) => {
     seleccion.clear()
     e.target.reset()
     informar('')
-    await leer()
+    await leer(true)
   } catch (error) { informar(error.message) }
+}
+$('#agregar').onclick = () => $('#archivo').click()
+$('#archivo').onchange = async (e) => {
+  const [archivo] = e.target.files
+  e.target.value = ''
+  if (!archivo || !modelo) return
+  const carpeta = vista || modelo.activa
+  const clave = 'recurso-' + crypto.randomUUID()
+  const mime = archivo.type
+  const tipo = mime === 'image/gif' ? 'gif' : mime.startsWith('image/') ? 'imagen' :
+    mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' :
+    mime.startsWith('text/') || /\.(txt|md|csv|json|srt|vtt|log)$/i.test(archivo.name) ? 'texto' : 'archivo'
+  $('#agregar').disabled = true
+  try {
+    const extracto = tipo === 'texto' ? (await archivo.slice(0, 2000).text()).trim() : ''
+    await datosDeVista('readwrite', (almacen) => almacen.put({ media: archivo }, clave))
+    try {
+      await pedir('importar', { clave, carpeta, tipo, nombre: archivo.name, formato: mime, bytes: archivo.size, extracto })
+    } catch (error) {
+      await datosDeVista('readwrite', (almacen) => almacen.delete(clave)).catch(() => {})
+      throw error
+    }
+    informar('Guardado en ' + carpeta + '.')
+  } catch (error) { informar(error.message) }
+  finally { $('#agregar').disabled = false }
 }
 $('#buscar').oninput = () => { if (modelo) pintarRecursos() }
 $('#tipo').onclick = (e) => {
@@ -277,7 +373,7 @@ $('#eliminar').onclick = () => quitar([...seleccion]).catch((e) => informar(e.me
 const refrescar = () => leer().catch((e) => informar(e.message))
 chrome.storage.onChanged.addListener((_, area) => { if (area === 'local') refrescar() })
 chrome.downloads.onChanged.addListener((d) => { if (d.state || d.exists) refrescar() })
-window.addEventListener('focus', refrescar)
+window.addEventListener('focus', () => { if (modelo?.descargas.size) refrescar() })
 const error = new URLSearchParams(location.search).get('error')
 if (error) informar(error)
 refrescar()

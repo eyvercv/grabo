@@ -1,4 +1,4 @@
-importScripts('medios.js', 'biblioteca-fondo.js')
+importScripts('medios.js', 'biblioteca-medios.js', 'biblioteca-fondo.js')
 
 // El icono (y Alt+Shift+A) abre el panel lateral en vez de un popup.
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })

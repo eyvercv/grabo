@@ -85,9 +85,20 @@
     menu.hidden = true
     if (accion === 'subtitulos') informar('Descargando subtítulos de YouTube…')
     else if (accion === 'transcribir') informar('Preparando audio y transcripción…')
-    else if (accion !== 'guardar') informar('Preparando el archivo…')
+    else informar(accion === 'guardar' ? 'Guardando vista previa…' : 'Preparando el archivo…')
+    let preview = recurso.preview
+    if (accion === 'guardar' && !preview && actual?.localName === 'video' && actual.videoWidth && actual.videoHeight) {
+      try {
+        const lienzo = document.createElement('canvas')
+        const escala = Math.min(1, 480 / Math.max(actual.videoWidth, actual.videoHeight))
+        lienzo.width = Math.max(1, Math.round(actual.videoWidth * escala))
+        lienzo.height = Math.max(1, Math.round(actual.videoHeight * escala))
+        lienzo.getContext('2d').drawImage(actual, 0, 0, lienzo.width, lienzo.height)
+        preview = lienzo.toDataURL('image/jpeg', .8)
+      } catch {}
+    }
     try {
-      const r = await pedir({ grabo: 'medio', accion, ...recurso, carpeta, ...extras })
+      const r = await pedir({ grabo: 'medio', accion, ...recurso, preview, carpeta, ...extras })
       informar(r.texto)
     } catch (e) { informar(e.message) }
   }

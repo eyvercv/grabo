@@ -30,6 +30,8 @@ h1 { font: 800 clamp(36px, 5vw, 63px)/1 Bricolage, system-ui; letter-spacing: -.
 li { position: relative; display: grid; align-content: start; gap: 12px; overflow: hidden; padding: 15px; border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 2px 9px #30251a06; transition: box-shadow .2s ease, border-color .2s ease; }
 li:hover { border-color: #dbcfc5; box-shadow: 0 8px 22px #30251a0b; }
 .preview { display: block; margin: -15px -15px 0; width: calc(100% + 30px); aspect-ratio: 4/3; object-fit: cover; background: #f4f1ee; }
+video.preview { object-fit: contain; background: #211c19; }
+.audio-preview { width: 100%; }
 li .etiqueta { color: var(--acento); font-size: 12px; font-weight: 700; }
 li details { margin-block: 8px; }
 li summary { cursor: pointer; }

@@ -26,6 +26,14 @@ class Web(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(cuerpo)
             return
+        if self.path == '/clip.mp4':
+            cuerpo = (Path(__file__).resolve().parents[1] / 'test' / 'clip.mp4').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'video/mp4')
+            self.send_header('Content-Length', str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+            return
         if self.path.startswith('/falta'):
             return self.send_error(404)
         rango = self.headers.get('Range')
@@ -88,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
             pass
     assert not [p for p in Path(tmp).rglob('.parcial-*')], 'sin restos'
     assert motor.conocido('https://www.youtube.com/watch?v=aqz-KE-bpKQ') and not motor.conocido('https://example.com/')
-    assert hablar({'id': 0, 'capacidad': True})[0]['version'] == 3
+    assert hablar({'id': 0, 'capacidad': True})[0]['version'] == 4
     carpeta = motor.carpeta_biblioteca('Notas de prueba')
     assert carpeta == Path(tmp) / 'Grabo' / 'Biblioteca' / 'Notas de prueba'
     assert motor.carpeta_biblioteca('../../fuera').parent == carpeta.parent
@@ -106,5 +114,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert srt.name == 'Entrevista [es].srt'
     assert srt.read_text(encoding='utf-8') == '1\n00:00:01,200 --> 00:00:03,050\nHola mundo\n'
     assert txt.read_text(encoding='utf-8') == 'Hola mundo\n'
+    assert r[2]['extractos'] == ['1\n00:00:01,200 --> 00:00:03,050\nHola mundo']
+    if motor.ffmpeg():
+        vista = hablar({'id': 1, 'modo': 'vista-video', 'url': f'{web}/clip.mp4'})[1]
+        assert vista['estado'] == 'listo', vista
+        assert vista['preview'].startswith('data:video/mp4;base64,')
     srv.shutdown()
 print('Motor OK')

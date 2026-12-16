@@ -5,6 +5,7 @@ Cada mensaje es su longitud en 4 bytes (little endian) y un JSON:
   extensión → {id, url, manifiestos, titulo, pagina, sitio, calidad, varios}   |   {cancelar: id}   |   {preparar: {url, pagina}}
   motor     → {id, estado: 'progreso', bytes, total, fase}   |   {id, estado: 'listo', archivos}   |   {id, estado: 'error', error}
 """
+import base64
 import functools
 import glob
 import json
@@ -463,6 +464,46 @@ def bajar(pedido, avisar, cancelado):
         return [guardar(h, destino) for h in hechos]
 
 
+def vista_video(pedido):
+    """Genera un clip MP4 que cabe en un mensaje nativo."""
+    programa, url = ffmpeg(), pedido.get('url')
+    if not programa or not es_web(url):
+        raise ValueError('vista de vídeo no disponible')
+    pagina = pedido.get('pagina')
+    opciones = opciones_lectura(url, pagina)
+    opciones['format'] = 'best[height<=480]/bestvideo[height<=480]/best/bestvideo'
+    listas = [u for u in (pedido.get('manifiestos') or [])[-12:] if es_web(u)]
+    with yt_dlp.YoutubeDL(opciones) as ydl:
+        enlace = maestro(ydl, listas, opciones.get('http_headers', {})) if listas and not conocido(url) else url
+        info = ydl.extract_info(enlace or url, download=False)
+    origen = info.get('url')
+    if not es_web(origen):
+        raise ValueError('vista de vídeo no disponible')
+    cabeceras = ''.join(f'{k}: {v}\r\n' for k, v in (info.get('http_headers') or {}).items()
+                        if re.fullmatch(r'[A-Za-z0-9-]+', k) and '\n' not in v and '\r' not in v)
+    with tempfile.TemporaryDirectory(prefix='grabo-vista-') as temporal:
+        salida = Path(temporal) / 'vista.mp4'
+        comando = [programa, '-nostdin', '-v', 'error', '-protocol_whitelist', 'http,https,tcp,tls,crypto',
+                   '-rw_timeout', '8000000']
+        if cabeceras:
+            comando += ['-headers', cabeceras]
+        subprocess.run([*comando, '-i', origen, '-t', '8', '-vf', 'scale=360:360:force_original_aspect_ratio=decrease:force_divisible_by=2',
+                        '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
+                        '-b:v', '450k', '-maxrate', '500k', '-bufsize', '500k', '-movflags', '+faststart', str(salida)],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=22, check=True)
+        if not 0 < salida.stat().st_size <= 700_000:
+            raise ValueError('vista de vídeo no disponible')
+        return 'data:video/mp4;base64,' + base64.b64encode(salida.read_bytes()).decode('ascii')
+
+
+def extracto_archivo(archivo):
+    try:
+        with open(archivo, encoding='utf-8', errors='replace') as texto:
+            return texto.read(2000).strip()
+    except OSError:
+        return ''
+
+
 def servir(entrada, salida):
     """Atiende a la extensión hasta que cierra la conexión; lo que esté a medias se termina."""
     cerrojo, trabajos = threading.Lock(), {}
@@ -482,6 +523,9 @@ def servir(entrada, salida):
             if 'revelar' in pedido:
                 revelar(pedido['revelar'])
                 archivos = []
+            elif pedido.get('modo') == 'vista-video':
+                enviar({'id': ident, 'estado': 'listo', 'preview': vista_video(pedido)})
+                return
             elif pedido.get('modo') == 'listar-subtitulos':
                 _, pistas = pistas_youtube(pedido.get('url'))
                 lista = [{k: pista[k] for k in ('codigo', 'nombre', 'tipo', 'idioma')} for pista in pistas.values()]
@@ -496,7 +540,10 @@ def servir(entrada, salida):
                     revelar(archivos[0])
                 except (OSError, ValueError):
                     pass
-            enviar({'id': ident, 'estado': 'listo', 'archivos': archivos})
+            final = {'id': ident, 'estado': 'listo', 'archivos': archivos}
+            if pedido.get('modo') in {'subtitulos', 'transcribir'}:
+                final['extractos'] = [extracto_archivo(archivo) for archivo in archivos]
+            enviar(final)
         except Exception as e:
             enviar({'id': ident, 'estado': 'error', 'error': 'cancelada' if trabajos[ident].is_set() else explicar(e)})
         finally:
@@ -514,7 +561,7 @@ def servir(entrada, salida):
                 break
             mensaje = json.loads(cuerpo)
             if mensaje.get('capacidad') is True:
-                enviar({'id': mensaje.get('id'), 'estado': 'listo', 'version': 3})
+                enviar({'id': mensaje.get('id'), 'estado': 'listo', 'version': 4})
             elif 'preparar' in mensaje:
                 preparar(mensaje['preparar'])
             elif 'cancelar' in mensaje:

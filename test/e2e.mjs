@@ -298,6 +298,47 @@ try {
   await biblioteca.getByRole('button', { name: 'Quitar de la biblioteca' }).click()
   await biblioteca.getByRole('button', { name: 'Confirmar' }).click()
   await biblioteca.getByRole('heading', { name: 'Entrevista [es].srt' }).waitFor({ state: 'detached' })
+  // Guarda desde la lógica normal, corta el origen y vuelve a abrir la Biblioteca.
+  const mediosPrueba = [
+    { titulo: 'Foto local', ruta: 'foto.png', tipo: 'imagen', mime: 'image/png', bytes: [...png] },
+    { titulo: 'Video local', ruta: 'video.mp4', tipo: 'video', mime: 'video/mp4', bytes: [...clip] },
+  ]
+  await sw.evaluate(async (medios) => {
+    const real = globalThis.fetch
+    globalThis.fetch = (url, opciones) => {
+      const medio = medios.find((m) => url === 'https://archivos.example.org/' + m.ruta)
+      return medio ? Promise.resolve(new Response(new Uint8Array(medio.bytes), { headers: { 'Content-Type': medio.mime } }))
+        : real(url, opciones)
+    }
+    for (const { titulo, ruta, tipo } of medios) {
+      await accionMedio({ accion: 'guardar', tipo, titulo, carpeta: 'Archivo', url: 'https://archivos.example.org/' + ruta },
+        { url: 'https://archivos.example.org/', tab: { id: -1 } })
+    }
+    globalThis.fetch = real
+  }, mediosPrueba)
+  await ctx.route('https://archivos.example.org/**', (r) => r.abort())
+  await biblioteca.close()
+  const reabierta = await ctx.newPage()
+  await reabierta.bringToFront()
+  await reabierta.goto('chrome-extension://' + ID + '/biblioteca.html')
+  const fotoGuardada = reabierta.locator('li', { hasText: 'Foto local' })
+  await fotoGuardada.locator('img').scrollIntoViewIfNeeded()
+  await reabierta.waitForFunction(() => [...document.querySelectorAll('#recursos img')].some((img) => img.src.startsWith('blob:') && img.naturalWidth > 0))
+  const videoGuardado = reabierta.locator('li', { hasText: 'Video local' })
+  await videoGuardado.locator('video').scrollIntoViewIfNeeded()
+  await reabierta.waitForFunction(() => {
+    const video = document.querySelector('#recursos video')
+    return video?.src.startsWith('blob:') && video.muted && !video.paused && video.currentTime > 0
+  })
+  await reabierta.locator('#archivo').setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('Vista de archivo de texto') })
+  await reabierta.getByText('Vista de archivo de texto', { exact: true }).waitFor()
+  const claveVideo = await reabierta.evaluate(async () =>
+    Object.entries(await chrome.storage.local.get()).find(([, item]) => item.nombre === 'Video local')[0])
+  await videoGuardado.getByRole('button', { name: 'Acciones de Video local' }).click()
+  await reabierta.getByRole('button', { name: 'Quitar de la biblioteca' }).click()
+  await reabierta.getByRole('button', { name: 'Confirmar' }).click()
+  await videoGuardado.waitFor({ state: 'detached' })
+  assert.equal(await sw.evaluate((clave) => colaBiblioteca.then(() => datosDeVista('readonly', (a) => a.get(clave))), claveVideo), undefined)
   console.log('E2E OK (extensión real) ·', elegidos, 'elegidos')
 } finally {
   await ctx.close()
