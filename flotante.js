@@ -7,7 +7,7 @@
   css.replaceSync(
     ':host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important}' +
     '[hidden]{display:none!important} *{box-sizing:border-box}' +
-    '.marco{position:absolute;background:rgba(16,12,10,.18);display:flex;justify-content:flex-end;align-items:flex-start;padding:7px;gap:4px}' +
+    '.marco{position:absolute;background:rgba(16,12,10,.14);display:flex;justify-content:flex-end;align-items:flex-start;padding:7px;gap:4px;overflow:hidden;border-radius:4px}' +
     'button{font:600 13px system-ui;border:1px solid #ded8d1;background:#fffaf5;color:#24201d;padding:6px 9px;border-radius:7px;cursor:pointer;pointer-events:auto}' +
     'button:hover{background:#ffe8db} button:focus-visible{outline:2px solid #d03908;outline-offset:2px} button[aria-disabled=true]{opacity:.55;cursor:default}' +
     '.icono{display:grid;place-items:center;padding:0;width:29px;height:29px;box-shadow:0 1px 4px #0003}' +
@@ -45,22 +45,27 @@
     menu.hidden = marco.hidden = true
     actual = media = null
   }
+  function reelDe(el) {
+    const enlace = el.closest('a[href]')
+    if (!enlace || !/(^|\.)instagram\.com$/.test(enlace.hostname)) return null
+    const esReel = /^\/(?:[\w.]+\/)?(?:reels?|tv)\//.test(enlace.pathname) ||
+      enlace.querySelector('video, svg[aria-label*="reel" i], svg[aria-label="Clip" i], svg[aria-label="Vídeo" i], svg[aria-label="Video" i]')
+    const url = esReel && M.plataforma(enlace.href)?.url
+    return url ? { enlace, url } : null
+  }
+
   function detectar(el) {
     if (!el) return null
     const etiqueta = el.localName
-    const enlace = el.closest('a[href]')
-    const reel = enlace && /(^|\.)instagram\.com$/.test(enlace.hostname) &&
-      /^\/(?:[\w.]+\/)?(?:reels?|tv)\/[\w-]+/.test(enlace.pathname) && M.plataforma(enlace.href)?.url
     const propio = el.currentSrc || el.src || el.querySelector('source[src]')?.src || ''
-    if (etiqueta === 'img' && reel) return { tipo: 'video', publicacion: reel }
     if (etiqueta === 'img') {
       const srcset = [el.srcset, ...Array.from(el.closest('picture')?.querySelectorAll('source') || [], (s) => s.srcset)]
       const url = M.original(M.mejorSrcset(srcset.filter(Boolean).join(', ')) || propio)
-      return url && { tipo: M.tipoDe(url, 'img'), url }
+      return url && { tipo: M.tipoDe(url, 'img'), url, titulo: el.alt }
     }
     if (etiqueta === 'video' || etiqueta === 'audio') {
       if (!propio && !el.srcObject) return null
-      return { tipo: etiqueta, url: propio, publicacion: reel || M.plataforma(location.href)?.url }
+      return { tipo: etiqueta, url: propio, publicacion: M.plataforma(location.href)?.url, titulo: el.getAttribute('aria-label') || el.getAttribute('title'), preview: el.poster }
     }
     if (etiqueta === 'iframe') {
       const pl = M.plataforma(el.src)
@@ -76,7 +81,8 @@
 
   async function ejecutar(accion, recurso, carpeta) {
     menu.hidden = true
-    informar(accion === 'transcribir' ? 'Preparando audio y transcripción…' : 'Preparando el archivo…')
+    if (accion === 'transcribir') informar('Preparando audio y transcripción…')
+    else if (accion !== 'guardar') informar('Preparando el archivo…')
     try {
       const r = await pedir({ grabo: 'medio', accion, ...recurso, carpeta })
       informar(r.texto)
@@ -152,15 +158,41 @@
     marco.style.height = r.height + 'px'
   }
 
-  function buscar(els) {
+  function cajaVisible(el) {
+    const r = el.getBoundingClientRect()
+    let left = Math.max(0, r.left), top = Math.max(0, r.top)
+    let right = Math.min(innerWidth, r.right), bottom = Math.min(innerHeight, r.bottom)
+    for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      const estilo = getComputedStyle(p)
+      if (estilo.overflowX === 'visible' && estilo.overflowY === 'visible') continue
+      const caja = p.getBoundingClientRect()
+      if (estilo.overflowX !== 'visible') { left = Math.max(left, caja.left); right = Math.min(right, caja.right) }
+      if (estilo.overflowY !== 'visible') { top = Math.max(top, caja.top); bottom = Math.min(bottom, caja.bottom) }
+    }
+    return { left, top, width: right - left, height: bottom - top }
+  }
+
+  function buscar(els, punto) {
+    const vistos = new Set()
     for (const el of els) {
       if (el === host || el === document.body || el === document.documentElement) continue
-      const r = el.getBoundingClientRect()
-      const left = Math.max(0, r.left), top = Math.max(0, r.top)
-      const width = Math.min(innerWidth, r.right) - left, height = Math.min(innerHeight, r.bottom) - top
-      if (width < 104 || height < 31) continue
-      const recurso = detectar(el)
-      if (recurso) { mostrar(el, recurso, { left, top, width, height }); return }
+      const reel = reelDe(el)
+      const poster = reel?.enlace.querySelector('img')
+      const video = reel?.enlace.querySelector('video')
+      const ancla = video || poster || reel?.enlace || el
+      if (vistos.has(ancla)) continue
+      vistos.add(ancla)
+      const recurso = reel ? {
+        ...detectar(video), tipo: 'video', publicacion: reel.url, preview: video?.poster || poster?.currentSrc,
+        titulo: reel.enlace.getAttribute('aria-label') || video?.getAttribute('title'),
+      } : detectar(el)
+      if (!recurso) continue
+      const r = cajaVisible(ancla)
+      if (r.width < 109 || r.height < 43) continue
+      if (punto && (punto.clientX < r.left || punto.clientX >= r.left + r.width ||
+          punto.clientY < r.top || punto.clientY >= r.top + r.height)) continue
+      mostrar(ancla, recurso, r)
+      return
     }
     cerrar()
   }
@@ -169,7 +201,7 @@
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' || e.target === host || !menu.hidden || e.buttons) return
     cancelAnimationFrame(cuadro)
-    cuadro = requestAnimationFrame(() => buscar(document.elementsFromPoint(e.clientX, e.clientY)))
+    cuadro = requestAnimationFrame(() => buscar(document.elementsFromPoint(e.clientX, e.clientY), e))
   }, { passive: true })
   document.addEventListener('focusin', (e) => {
     if (e.target === host) return

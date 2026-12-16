@@ -19,6 +19,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import yt_dlp
 from yt_dlp.downloader import PROTOCOL_MAP
@@ -297,11 +298,20 @@ def bajar(pedido, avisar, cancelado):
 
     with tempfile.TemporaryDirectory(prefix='.parcial-', dir=destino, ignore_cleanup_errors=True) as temporal:
         def intentar(enlace, propio):
+            titulo_salida = titulo
+            if modo == 'transcribir' and not propio:
+                archivo = Path(unquote(urlsplit(enlace or url).path)).name
+                if not pedido.get('titulo_publicacion') and re.search(
+                        r'\.(mp4|webm|mov|m4v|mkv|mp3|m4a|wav|ogg|opus|flac|aac|aiff)$', archivo, re.I):
+                    titulo_salida = Path(archivo).stem
+                else:
+                    titulo_salida = pedido.get('titulo_publicacion') or titulo_salida
             # La página decide el título: se limpia y va como texto, sin que se lea como plantilla.
-            nombre = '%(title).80B' if propio or not titulo else sanitize_filename(str(titulo)).replace('%', '%%')[:80]
+            nombre = '%(title).80B' if propio or not titulo_salida else sanitize_filename(str(titulo_salida)).replace('%', '%%')[:80]
+            sufijo = '' if modo == 'transcribir' else '%(height& {}p|)s' + (' [%(id).30B]' if propio else '')
             opciones = {
                 **opciones_lectura(enlace, pagina), 'noprogress': True, 'windowsfilenames': True,
-                'outtmpl': f'{nombre}%(height& {{}}p|)s{" [%(id).30B]" if propio else ""}.%(ext)s', 'paths': {'home': temporal},
+                'outtmpl': f'{nombre}{sufijo}.%(ext)s', 'paths': {'home': temporal},
                 'playlist_items': '1:20' if pedido.get('varios') else '1',
                 # La mayor resolución manda; a igual resolución, lo que reproduce cualquier equipo.
                 'format_sort': [f'res:{calidad}' if calidad in CALIDADES else 'res', 'fps', 'vcodec:h264', 'acodec:aac'],

@@ -80,19 +80,27 @@ async function accionMedio(m, sender) {
   if (!url) throw new Error('El sitio no ofrece un archivo descargable.')
   const opciones = await carpetas()
   const carpeta = opciones.carpetas.includes(m.carpeta) ? m.carpeta : opciones.activa
-  const coleccion = ['guardar', 'transcribir'].includes(m.accion)
-  const titulo = sender.tab.title?.slice(0, 180) || pagina.hostname
-  const datos = { carpeta, titulo, fuente: pagina.origin + pagina.pathname, tipo: m.tipo }
+  const coleccion = m.accion === 'transcribir'
+  const fuente = publicacion || pagina.origin + pagina.pathname
+  const tituloMedio = typeof m.titulo === 'string' ? m.titulo.trim().slice(0, 160) : ''
+  const titulo = tituloMedio || sender.tab.title?.slice(0, 180) || pagina.hostname
+  const datos = { carpeta, titulo, fuente, tipo: m.tipo }
+  if (m.accion === 'guardar') {
+    const preview = reproducible ? urlWeb(m.preview, pagina) : directo
+    const nombre = publicacion ? tituloMedio || 'Reel ' + new URL(publicacion).pathname.split('/').filter(Boolean).at(-1)
+      : tituloMedio || (directo && !directo.startsWith('data:') ? MEDIOS.nombreArchivo(directo, m.tipo, 1) : titulo)
+    await anotar({ ...datos, nombre, marcador: true, preview: preview || '', recurso: urlWeb(url, pagina) })
+    return { texto: 'Guardado en ' + carpeta + '.' }
+  }
   if (!stream && !['audio', 'transcribir'].includes(m.accion)) {
-    const destino = coleccion ? 'Grabo/Biblioteca/' + carpeta : 'Grabo/' + pagina.hostname.replace(/^www\./, '')
-    const nombre = MEDIOS.nombreArchivo(url, m.tipo, Date.now())
-    const id = await descargarDirecto(url, destino + '/' + nombre)
-    if (coleccion) await anotar({ ...datos, nombre, id })
-    return { texto: coleccion ? 'Guardando en ' + carpeta + '…' : 'Descarga iniciada.' }
+    const destino = 'Grabo/' + pagina.hostname.replace(/^www\./, '')
+    await descargarDirecto(url, destino + '/' + MEDIOS.nombreArchivo(url, m.tipo, Date.now()))
+    return { texto: 'Descarga iniciada.' }
   }
 
   let origen = url
   const ig = stream && MEDIOS.instagram(url)
+  let tituloPublicacion = ''
   if (ig && /(^|\.)instagram\.com$/.test(pagina.hostname)) {
     try {
       const [r] = await chrome.scripting.executeScript({
@@ -106,6 +114,8 @@ async function accionMedio(m, sender) {
         args: [ig.id],
       })
       origen = urlWeb(MEDIOS.videosInstagram(r.result)[0], pagina) || origen
+      tituloPublicacion = r.result?.items?.[0]?.caption?.text?.split(/\r?\n/, 1)[0].trim().slice(0, 160) ||
+        tituloMedio || 'Reel ' + ig.codigo
     } catch {}
   }
   const clave = 'listas-' + sender.tab.id
@@ -114,7 +124,7 @@ async function accionMedio(m, sender) {
   const archivos = await trabajoNativo({
     url: origen, pagina: pagina.href, titulo, sitio: pagina.hostname.replace(/^www\./, ''),
     manifiestos: listas.filter((l) => l.marco === sender.frameId).map((l) => urlWeb(l.url, pagina)).filter(Boolean),
-    modo: m.accion, abrir: true, ...(coleccion ? { carpeta } : {}),
+    modo: m.accion, abrir: true, titulo_publicacion: tituloPublicacion, ...(coleccion ? { carpeta } : {}),
   })
   if (coleccion) {
     for (const archivo of archivos) {
@@ -135,10 +145,11 @@ async function guardarSeleccion(info, tab) {
   try {
     const { activa: carpeta } = await carpetas()
     const texto = info.selectionText.trim()
-    const nombre = 'texto-' + Date.now() + '.txt'
-    const id = await descargarDirecto('data:text/plain;charset=utf-8,' + encodeURIComponent(texto), 'Grabo/Biblioteca/' + carpeta + '/' + nombre)
     const fuente = new URL(info.frameUrl || info.pageUrl)
-    await anotar({ carpeta, id, nombre, titulo: tab?.title || fuente.hostname, fuente: fuente.origin + fuente.pathname, tipo: 'texto', extracto: texto.slice(0, 600) })
+    await anotar({
+      carpeta, nombre: tab?.title || fuente.hostname, fuente: fuente.origin + fuente.pathname,
+      tipo: 'texto', marcador: true, extracto: texto,
+    })
   } catch (error) {
     await chrome.tabs.create({ url: URL_BIBLIOTECA + '?error=' + encodeURIComponent(error.message) })
   }
@@ -164,6 +175,9 @@ async function gestionarBiblioteca(m, sender) {
       await chrome.storage.local.set({ carpetas: [...opciones.carpetas, nombre], activa: nombre })
     } else if (m.grabo === 'activar' && opciones.carpetas.includes(m.nombre)) {
       await chrome.storage.local.set({ activa: m.nombre })
+    } else if (m.grabo === 'mover' && opciones.carpetas.includes(m.nombre) && typeof m.clave === 'string' && m.clave.startsWith(CLAVE_RECURSO)) {
+      const recurso = (await chrome.storage.local.get(m.clave))[m.clave]
+      if (recurso) await chrome.storage.local.set({ [m.clave]: { ...recurso, carpeta: m.nombre } })
     }
     return {}
   })

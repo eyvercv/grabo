@@ -166,7 +166,9 @@ try {
   await panel.waitForFunction(() => /XYZ789/.test(document.querySelector('#motor-url').textContent), null, { timeout: 5000 })
   await ctx.route(IG + '/biblioteca-prueba', (r) => r.fulfill({
     contentType: 'text/html',
-    body: '<title>Prueba biblioteca</title><img src="data:image/png;base64,' + png.toString('base64') + '" style="position:absolute;top:20px;left:20px;width:260px;height:180px">',
+    body: '<title>Prueba biblioteca</title><div style="position:absolute;top:65px;left:20px;width:260px;height:135px;overflow:hidden">' +
+      '<a href="/reel/ABC123/" aria-label="Reel exacto"><img src="data:image/png;base64,' + png.toString('base64') +
+      '" style="position:relative;top:-45px;width:260px;height:180px"></a></div>',
   }))
   const biblioteca = await ctx.newPage()
   await biblioteca.setViewportSize({ width: 390, height: 844 })
@@ -177,7 +179,7 @@ try {
   await pagina.goto(IG + '/biblioteca-prueba')
   await pagina.bringToFront()
   await pagina.mouse.move(140, 120)
-  await pagina.mouse.click(192, 41)
+  await pagina.mouse.click(192, 86)
   const cdp = await ctx.newCDPSession(pagina)
   const { root } = await cdp.send('DOM.getDocument')
   const { nodeId: host } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-grabo-controles]' })
@@ -185,6 +187,10 @@ try {
   const { nodeIds: [sombra] } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
     backendNodeIds: [node.shadowRoots[0].backendNodeId],
   })
+  const marco = await cdp.send('DOM.querySelector', { nodeId: sombra, selector: '.marco' })
+  const { model: caja } = await cdp.send('DOM.getBoxModel', marco)
+  assert.equal(Math.min(...caja.border.filter((_, i) => i % 2)), 65, 'los botones quedan dentro del reel recortado')
+  const descargasAntes = await biblioteca.evaluate(async () => (await chrome.downloads.search({})).length)
   const fin = Date.now() + 5000
   let destino
   do {
@@ -194,22 +200,25 @@ try {
   assert.ok(destino.nodeId, 'el control Guardar abre el menú con las carpetas')
   await cdp.send('DOM.focus', { nodeId: destino.nodeId })
   await pagina.keyboard.press('Enter')
-  const fila = biblioteca.locator('#recursos li', { hasText: 'Prueba biblioteca' })
-  await fila.getByRole('button', { name: 'Mostrar en carpeta' }).waitFor({ timeout: 7000 })
+  const fila = biblioteca.locator('#recursos li', { hasText: 'Reel exacto' })
+  await fila.getByRole('link', { name: 'Ver origen' }).waitFor({ timeout: 7000 })
   const grabado = await biblioteca.evaluate(async () => {
     const item = Object.entries(await chrome.storage.local.get()).find(([clave]) => clave.startsWith('recurso-'))[1]
-    const [descarga] = await chrome.downloads.search({ id: item.id })
-    return { nombre: item.nombre, carpeta: item.carpeta, estado: descarga.state }
+    return { carpeta: item.carpeta, fuente: item.fuente, marcador: item.marcador }
   })
-  assert.match(grabado.nombre, /\.png$/)
-  assert.equal(grabado.carpeta, 'Notas')
-  assert.equal(grabado.estado, 'complete')
+  assert.deepEqual(grabado, { carpeta: 'Notas', fuente: IG + '/reel/ABC123/', marcador: true })
   await sw.evaluate(() => guardarSeleccion({
     menuItemId: 'grabo-guardar-texto', selectionText: 'Frase guardada en la biblioteca', pageUrl: 'https://example.org/',
   }, { title: 'Prueba de texto' }))
   await biblioteca.getByText('Frase guardada en la biblioteca', { exact: true }).waitFor()
   const guardados = await biblioteca.evaluate(async () => (await chrome.storage.local.get('activa')).activa)
   assert.equal(guardados, 'Notas')
+  assert.equal(await biblioteca.evaluate(async () => (await chrome.downloads.search({})).length), descargasAntes)
+  await fila.getByLabel(/Mover Reel exacto/).selectOption('General')
+  await fila.waitFor({ state: 'detached' })
+  await biblioteca.getByRole('button', { name: 'General', exact: true }).click()
+  await fila.waitFor()
+  await biblioteca.getByRole('button', { name: 'Notas', exact: true }).click()
   await biblioteca.locator('#buscar').fill('Frase guardada')
   assert.equal(await biblioteca.locator('#recursos li').count(), 1)
   console.log('E2E OK (extensión real) ·', elegidos, 'elegidos')
