@@ -5,7 +5,7 @@
 <p align="center">
   <b>Lo que ves, a tu disco.</b><br>
   <i>Guarda con un botón el vídeo, la foto o el GIF que tienes abierto en cualquier web.</i><br>
-  <sub>Versión 2.0.1 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Descargar</a> · <a href="https://eyver.my/media-downloader/">Web</a> · <a href="https://github.com/eyvercv/media-downloader">Dar una estrella</a></sub>
+  <sub>Versión 2.1.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Descargar</a> · <a href="https://eyver.my/media-downloader/">Web</a> · <a href="https://github.com/eyvercv/media-downloader">Dar una estrella</a></sub>
 </p>
 
 <p align="center">
@@ -83,6 +83,12 @@ Grabo es una extensión de Chrome con **panel lateral**. Se abre con el icono o 
 | `marca/` | logo, tokens, manual de marca y vídeo |
 | `test/` | pruebas unitarias, de punta a punta, en webs reales y capturas |
 | `docs/` | la [web](https://eyver.my/media-downloader/), las imágenes del README (`docs/imagenes/`) y lo que las genera (`docs/fuente/`) |
+
+## Biblioteca local
+
+Pasa el cursor sobre una imagen, GIF, vídeo o audio para guardarlo en una carpeta, transcribir el audio a TXT o descargarlo. En vídeos puedes elegir entre el original y solo el audio en MP3. Abre **Biblioteca** desde el panel lateral para crear carpetas, buscar y localizar tus archivos. Para guardar texto, selecciónalo y elige **Guardar selección en Grabo** con el clic derecho. Se guarda en la carpeta activa.
+
+Los archivos quedan en `Descargas/Grabo/Biblioteca`. Al terminar una descarga se abre su carpeta. Si actualizas Grabo, ejecuta de nuevo `motor/instalar.bat` para convertir a MP3 y transcribir. El primer uso descarga el modelo multilingüe Whisper Base y la transcripción se ejecuta en tu equipo.
 
 ## Marca
 

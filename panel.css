@@ -1,4 +1,6 @@
 /* Grabo: blanco, tinta cálida y un solo punto naranja. */
+.enlace-biblioteca { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+
 @font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url("fonts/hanken.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 

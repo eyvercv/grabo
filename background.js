@@ -1,3 +1,5 @@
+importScripts('medios.js', 'biblioteca-fondo.js')
+
 // El icono (y Alt+Shift+A) abre el panel lateral en vez de un popup.
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
 
@@ -14,7 +16,7 @@ chrome.webRequest.onHeadersReceived.addListener((d) => {
   cola = cola.then(async () => {
     const antes = (await chrome.storage.session.get(clave))[clave] || []
     if (antes.some((l) => l.url === d.url)) return // las listas en directo se repiten cada pocos segundos
-    await chrome.storage.session.set({ [clave]: [...antes, { url: d.url, de: d.initiator || '' }].slice(-12) })
+    await chrome.storage.session.set({ [clave]: [...antes, { url: d.url, de: d.initiator || '', marco: d.frameId }].slice(-12) })
   }).catch(() => {})
 }, { urls: ['<all_urls>'], types: ['main_frame', 'xmlhttprequest', 'media', 'other'] }, ['responseHeaders'])
 chrome.tabs.onRemoved.addListener((id) => chrome.storage.session.remove(`listas-${id}`))

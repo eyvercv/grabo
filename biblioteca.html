@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biblioteca · Grabo</title>
+  <link rel="stylesheet" href="biblioteca.css">
+</head>
+<body>
+  <header><img src="iconos/grabo.svg" width="24" height="24" alt=""><strong>grabo</strong></header>
+  <div class="distribucion">
+    <aside>
+      <h2>Carpetas</h2>
+      <nav id="carpetas" aria-label="Carpetas"></nav>
+      <form id="nueva">
+        <label for="nombre">Nueva carpeta</label>
+        <div class="fila"><input id="nombre" maxlength="60" required placeholder="Nombre"><button>Crear</button></div>
+      </form>
+    </aside>
+    <main>
+      <h1 id="titulo">Biblioteca</h1>
+      <p class="ubicacion">Guardado en Descargas / Grabo / Biblioteca</p>
+      <div class="barra">
+        <label for="buscar">Buscar</label>
+        <input id="buscar" type="search" placeholder="Nombre, texto o sitio">
+        <label for="tipo">Tipo</label>
+        <select id="tipo">
+          <option value="">Todos</option><option value="imagen">Imágenes</option><option value="gif">GIF</option>
+          <option value="video">Vídeos</option><option value="audio">Audio</option><option value="texto">Textos</option>
+        </select>
+      </div>
+      <p id="estado" role="status"></p>
+      <ul id="recursos"></ul>
+    </main>
+  </div>
+  <script src="biblioteca.js"></script>
+</body>
+</html>

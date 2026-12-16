@@ -78,5 +78,9 @@ with tempfile.TemporaryDirectory() as tmp:
             pass
     assert not [p for p in Path(tmp).rglob('.parcial-*')], 'sin restos'
     assert motor.conocido('https://www.youtube.com/watch?v=aqz-KE-bpKQ') and not motor.conocido('https://example.com/')
+    assert hablar({'id': 0, 'capacidad': True})[0]['version'] == 2
+    carpeta = motor.carpeta_biblioteca('Notas de prueba')
+    assert carpeta == Path(tmp) / 'Grabo' / 'Biblioteca' / 'Notas de prueba'
+    assert motor.carpeta_biblioteca('../../fuera').parent == carpeta.parent
     srv.shutdown()
 print('Motor OK')

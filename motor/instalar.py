@@ -29,6 +29,7 @@ def registrar():
 if __name__ == '__main__':
     if '--solo-registro' not in sys.argv:
         subprocess.run([sys.executable, '-m', 'pip', 'install', '--user', '--upgrade', '--quiet', 'yt-dlp[default]'], check=True)
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--user', '--quiet', 'faster-whisper'], check=True)
     from motor import ffmpeg
     if not ffmpeg():
         subprocess.run(['winget', 'install', '--id', 'Gyan.FFmpeg', '-e'])

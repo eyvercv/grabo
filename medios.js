@@ -14,7 +14,7 @@ var MEDIOS = (() => {
     ['Dailymotion', /^(www\.)?dailymotion\.com\/video\//],
     ['Pornhub', /^([\w-]+\.)?pornhub\.(com|org|net)\/(view_video\.php\?(.*&)?viewkey=\w|shorties\/\w+$)/],
   ]
-  const EXT = { imagen: 'jpg', gif: 'gif', video: 'mp4' }
+  const EXT = { imagen: 'jpg', gif: 'gif', video: 'mp4', audio: 'mp3' }
 
   function url(u) { try { return new URL(u) } catch { return null } }
 
@@ -114,12 +114,14 @@ var MEDIOS = (() => {
   }
 
   function nombreArchivo(u, tipo, n) {
+    const mime = /^data:image\/(jpeg|png|gif|webp|avif|bmp)[;,]/i.exec(u)?.[1]?.toLowerCase()
+    if (mime) return 'grabo-' + n + '.' + (mime === 'jpeg' ? 'jpg' : mime)
     let base = (url(u)?.pathname || '').split('/').filter(Boolean).pop() || ''
     try { base = decodeURIComponent(base) } catch { base = base.replace(/%/g, '_') }
     base = base.replace(/[\\/:*?"<>|%\s\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, '_').replace(/\.{2,}/g, '.').replace(/^\.+/, '').slice(-120)
     if (!base) base = `grabo-${n}`
     // La página decide la URL: solo se respeta una extensión de medio, nunca .exe/.bat/.hta…
-    return /\.(jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|m4v|ogv)$/i.test(base) ? base : `${base}.${EXT[tipo] || 'bin'}`
+    return /\.(jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|m4v|ogv|mp3|m4a|wav|ogg|opus|flac|aac|aiff)$/i.test(base) ? base : `${base}.${EXT[tipo] || 'bin'}`
   }
 
   /** La caja a tapa casi toda la caja b (la portada que Instagram o YouTube ponen encima del vídeo). */

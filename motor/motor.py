@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -102,6 +103,60 @@ def carpeta_sitio(sitio):
     """El sitio lo decide la página: solo vale como nombre de una carpeta, nunca como ruta."""
     limpio = re.sub(r'[^\w.-]', '_', str(sitio or ''))[:60].strip('. ')
     return carpeta_descargas() / 'Grabo' / (limpio or 'pagina')
+
+
+def carpeta_biblioteca(nombre):
+    limpio = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', str(nombre or ''))[:60].strip('. ')
+    if re.fullmatch(r'(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?', limpio, re.I):
+        limpio = '_' + limpio
+    raiz = (carpeta_descargas() / 'Grabo' / 'Biblioteca').resolve()
+    destino = (raiz / (limpio or 'General')).resolve()
+    if raiz not in destino.parents:
+        raise ValueError('carpeta no válida')
+    return destino
+
+
+def revelar(archivo):
+    ruta = Path(archivo).resolve()
+    if (carpeta_descargas() / 'Grabo').resolve() not in ruta.parents or not ruta.is_file():
+        raise ValueError('el archivo ya no está disponible en Descargas/Grabo')
+    if sys.platform == 'win32':
+        os.startfile(str(ruta.parent))
+
+
+@functools.lru_cache(maxsize=1)
+def modelo_voz():
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        raise ValueError('falta el motor de transcripción: vuelve a ejecutar motor\\instalar.bat') from None
+    return WhisperModel('base', device='cpu', compute_type='int8')
+
+
+def transcribir(archivo, cancelado):
+    import numpy as np
+    programa = ffmpeg()
+    if not programa:
+        raise ValueError('falta ffmpeg para leer el audio')
+    # Entrega PCM a Whisper para usar el mismo decodificador que la conversión MP3.
+    audio = subprocess.run(
+        [programa, '-nostdin', '-v', 'error', '-i', archivo, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', 'pipe:1'],
+        stdin=subprocess.DEVNULL, capture_output=True,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    )
+    if audio.returncode or not audio.stdout:
+        raise ValueError('no se pudo leer la pista de audio')
+    segmentos, _ = modelo_voz().transcribe(np.frombuffer(audio.stdout, dtype='<f4'), beam_size=1, vad_filter=True)
+    lineas = []
+    for segmento in segmentos:
+        if cancelado.is_set():
+            raise DownloadCancelled('cancelada')
+        lineas.append(segmento.text.strip())
+    if not any(lineas):
+        raise ValueError('no se detectó voz en el audio')
+    texto = Path(archivo).with_suffix('.txt')
+    texto.write_text('\n'.join(lineas) + '\n', encoding='utf-8')
+    return texto
 
 
 def es_web(url):
@@ -210,7 +265,10 @@ def bajar(pedido, avisar, cancelado):
     if not es_web(url):
         raise DownloadError('enlace no válido')
     calidad = str(pedido.get('calidad'))
-    destino = carpeta_sitio(pedido.get('sitio'))
+    modo = pedido.get('modo')
+    destino = carpeta_biblioteca(pedido['carpeta']) if 'carpeta' in pedido else carpeta_sitio(pedido.get('sitio'))
+    if modo == 'audio' and not ffmpeg():
+        raise DownloadError('falta ffmpeg para convertir a MP3: abre motor\\instalar.bat')
     destino.mkdir(parents=True, exist_ok=True)
     hechos, cuenta = [], {'total': 0, 'bytes': {}, 'aviso': 0.0}
 
@@ -252,6 +310,10 @@ def bajar(pedido, avisar, cancelado):
                 'retry_sleep_functions': {'fragment': lambda n: min(2 ** n / 2, 8), 'http': lambda n: min(2 ** n / 2, 8)},
                 'match_filter': filtro, 'progress_hooks': [progreso], 'postprocessor_hooks': [uniendo], 'post_hooks': [hechos.append],
             }
+            if modo in ('audio', 'transcribir'):
+                opciones['format'] = 'bestaudio/best'
+            if modo == 'audio':
+                opciones['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'}]
             with yt_dlp.YoutubeDL(opciones) as ydl:
                 if enlace is None:
                     enlace = maestro(ydl, listas, opciones.get('http_headers', {}))
@@ -273,12 +335,17 @@ def bajar(pedido, avisar, cancelado):
                 hechos.clear()
                 cuenta.update(total=0, bytes={})
                 intentar(enlace, con_lector)
-                return [guardar(h, destino) for h in hechos]
+                break
             except Exception as e:
                 if cancelado.is_set():
                     raise DownloadCancelled('cancelada') from None
                 fallo = fallo or e
-        raise fallo
+        else:
+            raise fallo
+        if modo == 'transcribir':
+            avisar({'estado': 'progreso', 'fase': 'transcribiendo'})
+            hechos = [transcribir(h, cancelado) for h in hechos]
+        return [guardar(h, destino) for h in hechos]
 
 
 def servir(entrada, salida):
@@ -297,7 +364,16 @@ def servir(entrada, salida):
     def trabajo(pedido):
         ident = pedido['id']
         try:
-            archivos = bajar(pedido, lambda m: enviar({'id': ident, **m}), trabajos[ident])
+            if 'revelar' in pedido:
+                revelar(pedido['revelar'])
+                archivos = []
+            else:
+                archivos = bajar(pedido, lambda m: enviar({'id': ident, **m}), trabajos[ident])
+                if pedido.get('abrir') and archivos:
+                    try:
+                        revelar(archivos[0])
+                    except (OSError, ValueError):
+                        pass
             enviar({'id': ident, 'estado': 'listo', 'archivos': archivos})
         except Exception as e:
             enviar({'id': ident, 'estado': 'error', 'error': 'cancelada' if trabajos[ident].is_set() else explicar(e)})
@@ -315,11 +391,18 @@ def servir(entrada, salida):
             if (cuerpo := leer(struct.unpack('<I', cabecera)[0])) is None:
                 break
             mensaje = json.loads(cuerpo)
-            if 'preparar' in mensaje:
+            if mensaje.get('capacidad') is True:
+                enviar({'id': mensaje.get('id'), 'estado': 'listo', 'version': 2})
+            elif 'preparar' in mensaje:
                 preparar(mensaje['preparar'])
             elif 'cancelar' in mensaje:
                 if corte := trabajos.get(mensaje['cancelar']):
                     corte.set()
+            elif 'revelar' in mensaje and 'id' not in mensaje:
+                try:
+                    revelar(mensaje['revelar'])
+                except (OSError, ValueError):
+                    pass
             elif isinstance(mensaje.get('id'), int):
                 trabajos[mensaje['id']] = threading.Event()
                 grupo.submit(trabajo, mensaje)

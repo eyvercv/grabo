@@ -5,7 +5,7 @@
 <p align="center">
   <b>What you see, on your disk.</b><br>
   <i>Save the video, photo or GIF you have open on any website, with one button.</i><br>
-  <sub>Version 2.0.1 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/media-downloader/">Website</a> · <a href="https://github.com/eyvercv/media-downloader">Star the project</a></sub>
+  <sub>Version 2.1.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/media-downloader/">Website</a> · <a href="https://github.com/eyvercv/media-downloader">Star the project</a></sub>
 </p>
 
 <p align="center">
@@ -83,6 +83,12 @@ Grabo is a Chrome extension with a **side panel**. Open it with the icon or `Alt
 | `marca/` | logo, tokens, brand guidelines and video |
 | `test/` | unit, end-to-end, real-site and screenshot scripts |
 | `docs/` | the [website](https://eyver.my/media-downloader/), the README images (`docs/imagenes/`) and what generates them (`docs/fuente/`) |
+
+## Local library
+
+Hover over an image, GIF, video or audio to save it to a named folder, transcribe its audio to TXT, or download it. Video downloads offer the original or MP3 audio. In the side panel, open **Biblioteca** to create folders, search saved items and reveal their files. Right-click selected text and choose **Guardar selección en Grabo** to save it in the active folder.
+
+Files are stored under `Downloads/Grabo/Biblioteca`. The file manager opens when downloads finish. After upgrading, rerun `motor/instalar.bat` for MP3 conversion and local transcription. The first transcription downloads the multilingual Whisper Base model. Processing then runs on your computer.
 
 ## Brand
 

@@ -5,7 +5,7 @@
 <p align="center">
   <b>你所看到的，存进硬盘。</b><br>
   <i>一键保存你在任意网站上打开的视频、图片或 GIF。</i><br>
-  <sub>版本 2.0.1 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/media-downloader/">网站</a> · <a href="https://github.com/eyvercv/media-downloader">点个星标</a></sub>
+  <sub>版本 2.1.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/media-downloader/">网站</a> · <a href="https://github.com/eyvercv/media-downloader">点个星标</a></sub>
 </p>
 
 <p align="center">
@@ -83,6 +83,12 @@ Grabo 是一个带 **侧边栏** 的 Chrome 扩展。点击图标或按 `Alt+Shi
 | `marca/` | 标志、设计变量、品牌手册和视频 |
 | `test/` | 单元测试、端到端测试、真实网站测试和截图脚本 |
 | `docs/` | [网站](https://eyver.my/media-downloader/)、README 图片（`docs/imagenes/`）及其生成源（`docs/fuente/`） |
+
+## 本地资料库
+
+将鼠标悬停在图片、GIF、视频或音频上，即可存入文件夹、将语音转写为 TXT 或下载。视频支持下载原文件或仅保存 MP3。打开侧边栏中的 **Biblioteca** 可新建文件夹、搜索并定位文件。选中文本后，右键选择 **Guardar selección en Grabo**，即可存入当前文件夹。
+
+文件保存在 `下载/Grabo/Biblioteca`。下载完成后会打开所在文件夹。升级后请重新运行 `motor/instalar.bat` 以启用 MP3 转换和转写。首次转写会下载 Whisper Base 多语言模型，转写在本机运行。
 
 ## 品牌
 

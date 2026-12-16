@@ -420,6 +420,9 @@ async function bajar(items) {
       const propios = fallos.filter((f) => !videos[f.n].stream && f.error !== 'cancelada')
       directos.push(...propios.map((f) => videos[f.n]))
       const perdidos = fallos.filter((f) => !propios.includes(f))
+      if (archivos.length) {
+        try { conectar().postMessage({ revelar: archivos[0] }) } catch {}
+      }
       if (archivos.length) avisos.push(`${archivos.length} vídeo${archivos.length === 1 ? '' : 's'} en Descargas/${carpeta}.`)
       for (const e of new Set(perdidos.map((f) => f.error))) avisos.push(`No se pudo: ${e}.`)
       if (deInstagram && perdidos.some((f) => M.instagram(videos[f.n].pagina))) avisos.push('Instagram no entregó el vídeo: abre tu sesión en esa pestaña y repite.')

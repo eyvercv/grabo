@@ -32,7 +32,7 @@ try {
     chrome.runtime.connectNative = () => {
       let oir
       return { disconnect() {}, onDisconnect: { addListener() {} }, onMessage: { addListener: (f) => { oir = f } }, postMessage(m) {
-        if (m.preparar) return
+        if (m.preparar || m.revelar) return
         window.__pedidos.push(m)
         setTimeout(() => { oir({ id: m.id, estado: 'progreso', bytes: 1, total: 2, fase: 'bajando' }); oir(m.url.endsWith('.mp4') ? { id: m.id, estado: 'error', error: 'x' } : { id: m.id, estado: 'listo', archivos: ['C:/v.mp4'] }) }, 20)
       } }
@@ -164,6 +164,54 @@ try {
   // Navegar en la pestaña relee el panel sola (sin pulsar nada).
   await pagina.goto(`${IG}/reel/XYZ789/`)
   await panel.waitForFunction(() => /XYZ789/.test(document.querySelector('#motor-url').textContent), null, { timeout: 5000 })
+  await ctx.route(IG + '/biblioteca-prueba', (r) => r.fulfill({
+    contentType: 'text/html',
+    body: '<title>Prueba biblioteca</title><img src="data:image/png;base64,' + png.toString('base64') + '" style="position:absolute;top:20px;left:20px;width:260px;height:180px">',
+  }))
+  const biblioteca = await ctx.newPage()
+  await biblioteca.setViewportSize({ width: 390, height: 844 })
+  await biblioteca.goto('chrome-extension://' + ID + '/biblioteca.html')
+  await biblioteca.locator('#nombre').fill('Notas')
+  await biblioteca.getByRole('button', { name: 'Crear', exact: true }).click()
+  await biblioteca.getByRole('heading', { name: 'Notas' }).waitFor()
+  await pagina.goto(IG + '/biblioteca-prueba')
+  await pagina.bringToFront()
+  await pagina.mouse.move(140, 120)
+  await pagina.mouse.click(192, 41)
+  const cdp = await ctx.newCDPSession(pagina)
+  const { root } = await cdp.send('DOM.getDocument')
+  const { nodeId: host } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-grabo-controles]' })
+  const { node } = await cdp.send('DOM.describeNode', { nodeId: host, pierce: true })
+  const { nodeIds: [sombra] } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
+    backendNodeIds: [node.shadowRoots[0].backendNodeId],
+  })
+  const fin = Date.now() + 5000
+  let destino
+  do {
+    destino = await cdp.send('DOM.querySelector', { nodeId: sombra, selector: '.menu:not([hidden]) button:nth-child(2)' })
+    if (!destino.nodeId) await new Promise((listo) => setTimeout(listo, 50))
+  } while (!destino.nodeId && Date.now() < fin)
+  assert.ok(destino.nodeId, 'el control Guardar abre el menú con las carpetas')
+  await cdp.send('DOM.focus', { nodeId: destino.nodeId })
+  await pagina.keyboard.press('Enter')
+  const fila = biblioteca.locator('#recursos li', { hasText: 'Prueba biblioteca' })
+  await fila.getByRole('button', { name: 'Mostrar en carpeta' }).waitFor({ timeout: 7000 })
+  const grabado = await biblioteca.evaluate(async () => {
+    const item = Object.entries(await chrome.storage.local.get()).find(([clave]) => clave.startsWith('recurso-'))[1]
+    const [descarga] = await chrome.downloads.search({ id: item.id })
+    return { nombre: item.nombre, carpeta: item.carpeta, estado: descarga.state }
+  })
+  assert.match(grabado.nombre, /\.png$/)
+  assert.equal(grabado.carpeta, 'Notas')
+  assert.equal(grabado.estado, 'complete')
+  await sw.evaluate(() => guardarSeleccion({
+    menuItemId: 'grabo-guardar-texto', selectionText: 'Frase guardada en la biblioteca', pageUrl: 'https://example.org/',
+  }, { title: 'Prueba de texto' }))
+  await biblioteca.getByText('Frase guardada en la biblioteca', { exact: true }).waitFor()
+  const guardados = await biblioteca.evaluate(async () => (await chrome.storage.local.get('activa')).activa)
+  assert.equal(guardados, 'Notas')
+  await biblioteca.locator('#buscar').fill('Frase guardada')
+  assert.equal(await biblioteca.locator('#recursos li').count(), 1)
   console.log('E2E OK (extensión real) ·', elegidos, 'elegidos')
 } finally {
   await ctx.close()
