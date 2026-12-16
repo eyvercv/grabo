@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Grabo</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="header">
+    <span class="marca"><img src="iconos/grabo.svg" alt="" width="24" height="24"><span class="logo">grabo</span></span>
+    <div class="meta">
+      <span id="cuenta">Leyendo…</span>
+      <button type="button" id="btn-leer" aria-label="Volver a leer la pestaña" title="Volver a leer la pestaña">↻</button>
+    </div>
+  </header>
+
+  <nav class="filtros" id="filtros" aria-label="Qué mostrar">
+    <button type="button" data-f="pantalla" class="is-active">En pantalla</button>
+    <button type="button" data-f="todo">Todo</button>
+    <button type="button" data-f="imagen">Imágenes</button>
+    <button type="button" data-f="gif">GIF</button>
+    <button type="button" data-f="video">Vídeo</button>
+  </nav>
+
+  <div class="elegir" id="elegir" role="group" aria-label="Qué elegir">
+    <span class="muted">Elegir</span>
+    <button type="button" data-e="foco">Lo abierto</button>
+    <button type="button" data-e="todo">Todo</button>
+    <button type="button" data-e="video">Vídeos</button>
+    <button type="button" data-e="imagen">Imágenes</button>
+    <button type="button" data-e="nada">Nada</button>
+  </div>
+
+  <main id="lista">
+    <section id="sec-foco" hidden>
+      <h2>Lo que estás viendo</h2>
+      <div class="grid" id="grid-foco"></div>
+    </section>
+    <section id="sec-resto" hidden>
+      <h2 id="titulo-resto">También en pantalla</h2>
+      <div class="grid" id="grid-resto"></div>
+    </section>
+    <div class="vacio" id="vacio" hidden>Nada<small id="vacio-txt"></small></div>
+  </main>
+
+  <footer class="pie">
+    <div id="bajada" class="bajada" hidden>
+      <div id="bajada-vista" class="bajada-vista"></div>
+      <div class="bajada-txt" aria-live="polite">
+        <b id="bajada-titulo">Descargando</b>
+        <span class="muted" id="bajada-detalle"></span>
+        <div class="barra" id="barra" role="progressbar" aria-label="Progreso de la descarga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barra-i"></i></div>
+      </div>
+      <button type="button" id="btn-cancelar" hidden>Cancelar</button>
+    </div>
+    <p id="estado" class="muted" aria-live="polite"></p>
+    <div id="motor" class="motor" hidden>
+      <div class="motor-txt">
+        <b id="motor-titulo">Vídeo abierto</b>
+        <span class="muted" id="motor-url"></span>
+      </div>
+      <button class="btn" id="motor-btn" type="button">Grabar este vídeo</button>
+    </div>
+    <div class="acciones">
+      <label class="calidad"><span class="muted">Calidad</span>
+        <select id="calidad" aria-label="Calidad">
+          <option value="max">Máxima</option>
+          <option value="2160">4K</option>
+          <option value="1440">1440p</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <button class="btn" id="btn-bajar" type="button" disabled>Descargar (0)</button>
+    </div>
+  </footer>
+  <script src="medios.js"></script>
+  <script src="zip.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

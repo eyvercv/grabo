@@ -1,0 +1,8 @@
+test/datos.json
+test/capturas/
+test/*.png
+node_modules/
+*.zip
+motor/arrancar.bat
+motor/com.eyvercv.media_downloader.json
+__pycache__/

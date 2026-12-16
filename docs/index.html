@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grabo: save what you see</title>
+<meta name="description" content="Browser extension that saves the video, photo or GIF you have open on any website. Extensión que guarda el vídeo, la foto o el GIF que tienes abierto.">
+<link rel="canonical" href="https://eyver.my/media-downloader/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Grabo">
+<meta property="og:description" content="What you see, on your disk. Lo que ves, a tu disco.">
+<meta property="og:url" content="https://eyver.my/media-downloader/">
+<meta property="og:image" content="https://eyver.my/media-downloader/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+<link rel="preload" href="assets/bricolage-800.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Antes de pintar, para que no se vea el otro idioma.
+  let idioma
+  try { idioma = localStorage.getItem('grabo-idioma') } catch {}
+  document.documentElement.lang = idioma || (navigator.language.startsWith('es') ? 'es' : 'en')
+</script>
+<style>
+@font-face{font-family:Bricolage;src:url(assets/bricolage-800.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:Hanken;src:url(assets/hanken.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:light dark;--punto:#f94a16;--encima:#ff6a3d;--tinta:#1b1a17;--gris:#5b5351;--fondo:#fff;--bloque:#f5f2f2;--linea:#e8e5e5;--enlace:#d03908}
+@media(prefers-color-scheme:dark){:root{--tinta:#fcfaf9;--gris:#a6a09e;--fondo:#140e0c;--bloque:#211a18;--linea:#312927;--enlace:#fe7f5e}}
+*{box-sizing:border-box;margin:0}
+html[lang=es] [lang=en],html[lang=en] [lang=es]{display:none!important}
+body{font:400 18px/1.55 Hanken,system-ui,sans-serif;color:var(--tinta);background:var(--fondo);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Bricolage,system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(52px,8.2vw,112px)}
+html[lang=en] h1{font-size:clamp(48px,7vw,90px)}
+h2{font-size:clamp(36px,5vw,64px)}
+h3{font-size:24px;line-height:1.15;letter-spacing:-.02em}
+p{text-wrap:pretty;max-width:60ch}
+img,video{display:block;max-width:100%;height:auto}
+a{color:var(--enlace);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--enlace);outline-offset:3px}
+.ancho{width:min(1200px,100% - 40px);margin-inline:auto}
+.gris{color:var(--gris)}
+section{padding-block:clamp(72px,10vw,136px)}
+
+header{display:flex;align-items:center;justify-content:space-between;padding-block:20px}
+header img{height:34px;width:auto}
+.oscuro{display:none}
+@media(prefers-color-scheme:dark){.claro{display:none}.oscuro{display:block}}
+.idiomas{display:flex;gap:4px;padding:4px;background:var(--bloque);border-radius:999px}
+.idiomas button{font:600 15px/1 Hanken,system-ui,sans-serif;min-width:48px;height:44px;border:0;border-radius:999px;background:none;color:var(--gris);cursor:pointer}
+.idiomas [aria-pressed=true]{background:var(--fondo);color:var(--tinta)}
+
+.botones{display:flex;flex-wrap:wrap;gap:12px}
+.boton{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;border-radius:999px;font-weight:700;text-decoration:none;color:var(--tinta);background:var(--bloque);transition:background-color .15s,transform .15s}
+.boton:hover{background:var(--linea)}
+.boton:active{transform:scale(.98)}
+.boton.lleno{background:var(--punto);color:#1b1a17}
+.boton.lleno:hover{background:var(--encima)}
+
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding-block:clamp(40px,6vw,88px) clamp(72px,9vw,120px)}
+.hero>div:first-child{display:grid;gap:28px;position:relative;z-index:1}
+.hero .lema{font-size:21px;max-width:34ch}
+.hero small{font-size:15px;color:var(--gris)}
+/* La firma: lo que ves baja por la ranura del punto. Medidas del símbolo: ranura a 56/88 del diámetro. */
+.punto{position:relative;width:min(100%,540px);margin:10% auto 0;aspect-ratio:1}
+.punto>img{width:100%}
+.ranura{position:absolute;left:17%;right:17%;top:-12%;bottom:36.36%;overflow:hidden}
+.ranura img{position:absolute;inset:0 0 auto;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px;animation:caer 10.5s cubic-bezier(.6,0,.3,1) infinite backwards}
+.ranura img:nth-child(2){animation-delay:3.5s}
+.ranura img:nth-child(3){animation-delay:7s}
+@keyframes caer{0%{transform:translateY(0);opacity:0}4%,20%{transform:translateY(30%);opacity:1}33%,100%{transform:translateY(215%);opacity:1}}
+
+.cine{padding-top:0}
+.cine video{width:100%;aspect-ratio:16/9;border-radius:28px;background:var(--bloque)}
+
+.casos{display:grid;gap:clamp(72px,9vw,128px)}
+.caso{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,96px);align-items:center}
+.caso>div:first-child{display:grid;gap:20px}
+.caso:nth-child(even)>div:first-child{order:2}
+.marco{background:var(--bloque);border-radius:28px;padding:40px 40px 0;display:grid;justify-items:center;overflow:hidden;height:clamp(440px,46vw,580px)}
+.marco img{width:min(100%,400px);border-radius:20px 20px 0 0}
+.marco.abajo{padding:0 40px 40px;align-content:end}
+.marco.abajo img{border-radius:0 0 20px 20px}
+
+.dos{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,6vw,96px);align-items:start}
+.pasos{list-style:none;padding:0;counter-reset:p}
+.pasos li{counter-increment:p;display:grid;grid-template-columns:44px 1fr;gap:4px 12px;padding-block:24px;border-top:1px solid var(--linea)}
+.pasos li::before{content:counter(p);font:800 24px/1.15 Bricolage,sans-serif;color:var(--enlace);grid-row:span 2}
+.pasos p{grid-column:2}
+dl{display:grid}
+dl div{padding-block:24px;border-top:1px solid var(--linea);display:grid;gap:6px}
+dt{font:800 24px/1.15 Bricolage,sans-serif;letter-spacing:-.02em}
+dd{color:var(--gris);max-width:60ch}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:var(--bloque);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+
+.apoyo{background:var(--bloque)}
+.apoyo .ancho{display:grid;gap:28px;justify-items:start}
+.apoyo .boton:not(.lleno){background:var(--fondo)}
+.apoyo .boton:not(.lleno):hover{background:var(--linea)}
+footer{padding-block:40px;font-size:15px;color:var(--gris);display:grid;gap:8px}
+
+@media(max-width:820px){
+  .hero,.caso,.dos{grid-template-columns:1fr}
+  .caso:nth-child(even)>div:first-child{order:0}
+  .punto{width:82%;margin-top:14%}
+  .marco{padding-inline:24px}.marco.abajo{padding-inline:24px}
+  .boton{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .ranura img{animation:none;transform:translateY(62%)}
+  .ranura img:not(:first-child){display:none}
+  .boton{transition:none}
+}
+</style>
+</head>
+<body>
+<header class="ancho">
+  <img class="claro" src="assets/grabo.svg" alt="Grabo" width="139" height="34">
+  <img class="oscuro" src="assets/grabo-oscuro.svg" alt="Grabo" width="139" height="34">
+  <div class="idiomas" role="group" aria-label="Language / Idioma">
+    <button type="button" data-idioma="es" aria-label="Español">ES</button>
+    <button type="button" data-idioma="en" aria-label="English">EN</button>
+  </div>
+</header>
+
+<main>
+<div class="ancho hero">
+  <div>
+    <h1><span lang="es">Lo que ves, a tu disco.</span><span lang="en">What you see, on your disk.</span></h1>
+    <p class="lema gris"><span lang="es">Grabo es una extensión para el navegador. Guarda con un botón el vídeo, la foto o el GIF que tienes abierto.</span><span lang="en">Grabo is a browser extension. One button saves the video, photo or GIF you have open.</span></p>
+    <div class="botones">
+      <a class="boton lleno" data-descarga href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip"><span lang="es">Descargar Grabo</span><span lang="en">Download Grabo</span></a>
+      <a class="boton" href="https://github.com/eyvercv/media-downloader"><span lang="es">Dar una estrella en GitHub</span><span lang="en">Star it on GitHub</span></a>
+    </div>
+    <small><span lang="es">Gratis, sin cuenta. Versión 2.0.1 para Chrome y Edge.</span><span lang="en">Free, no account. Version 2.0.1 for Chrome and Edge.</span></small>
+  </div>
+  <div class="punto" aria-hidden="true">
+    <img src="assets/punto.svg" alt="" width="540" height="540">
+    <div class="ranura">
+      <img src="assets/video.webp" alt=""><img src="assets/foto.webp" alt=""><img src="assets/gif.webp" alt="">
+    </div>
+  </div>
+</div>
+
+<section class="cine ancho">
+  <video lang="es" controls muted playsinline preload="none" poster="assets/grabo-es.webp" src="assets/grabo-es.mp4" aria-label="Vídeo de presentación de Grabo, 17 segundos, sin sonido"></video>
+  <video lang="en" controls muted playsinline preload="none" poster="assets/grabo-en.webp" src="assets/grabo-en.mp4" aria-label="Grabo presentation video, 17 seconds, no sound"></video>
+</section>
+
+<div class="ancho casos">
+  <article class="caso">
+    <div>
+      <h2><span lang="es">El vídeo que estás viendo</span><span lang="en">The video you are watching</span></h2>
+      <p class="gris"><span lang="es">Abre el panel y ya está elegido. Pulsa «Grabar este vídeo» y baja en la mejor calidad que ofrece la página, o en la que tú marques, de 4K a 360p.</span><span lang="en">Open the panel and it is already selected. Press “Grabar este vídeo” (record this video) and it downloads in the best quality the page offers, or the one you set, from 4K to 360p.</span></p>
+      <p class="gris"><span lang="es">Funciona con YouTube, Instagram, TikTok, X, Vimeo, Reddit y las demás webs que conoce yt-dlp.</span><span lang="en">It works with YouTube, Instagram, TikTok, X, Vimeo, Reddit and the other sites yt-dlp knows.</span></p>
+    </div>
+    <div class="marco abajo"><img src="assets/youtube-bajando.webp" width="840" height="1600" loading="lazy" alt="Panel de Grabo bajando un vídeo de YouTube: 287 MB de 1430 MB a 37,2 MB/s"></div>
+  </article>
+  <article class="caso">
+    <div>
+      <h2><span lang="es">La foto abierta, la primera</span><span lang="en">The open photo comes first</span></h2>
+      <p class="gris"><span lang="es">Grabo mira qué ocupa el centro de la pantalla y lo pone arriba, ya marcado. Guarda el tamaño más grande que la página ofrece, no la miniatura.</span><span lang="en">Grabo looks at what fills the centre of the screen and puts it on top, already ticked. It saves the largest size the page offers, not the thumbnail.</span></p>
+    </div>
+    <div class="marco"><img src="assets/wikipedia-panel.webp" width="840" height="1600" loading="lazy" alt="Panel de Grabo con la foto de un pavo real abierta en Wikipedia"></div>
+  </article>
+  <article class="caso">
+    <div>
+      <h2><span lang="es">Todo lo demás de la página</span><span lang="en">Everything else on the page</span></h2>
+      <p class="gris"><span lang="es">Filtra por imágenes, GIF o vídeo, marca los que quieras y bájalos de una vez. Las imágenes y los GIF llegan juntos en un ZIP.</span><span lang="en">Filter by images, GIFs or video, tick the ones you want and download them in one go. Images and GIFs arrive together in a ZIP.</span></p>
+    </div>
+    <div class="marco"><img src="assets/gifs-panel.webp" width="840" height="1600" loading="lazy" alt="Panel de Grabo con los GIF de una página de Wikimedia Commons"></div>
+  </article>
+</div>
+
+<section class="ancho dos">
+  <h2><span lang="es">Rápido por cómo baja</span><span lang="en">Fast because of how it downloads</span></h2>
+  <dl>
+    <div><dt><span lang="es">Empieza antes del clic</span><span lang="en">It starts before the click</span></dt><dd><span lang="es">Con el panel abierto, el motor ya va leyendo la página del vídeo. Al pulsar solo queda bajarlo.</span><span lang="en">With the panel open, the engine is already reading the video’s page. When you click, only the download is left.</span></dd></div>
+    <div><dt><span lang="es">Hasta 16 trozos a la vez</span><span lang="en">Up to 16 parts at once</span></dt><dd><span lang="es">Cada vídeo se parte, baja en paralelo y se une al final, si el sitio lo permite.</span><span lang="en">Each video is split, downloaded in parallel and joined at the end, when the site allows it.</span></dd></div>
+    <div><dt><span lang="es">Tres vídeos en paralelo</span><span lang="en">Three videos side by side</span></dt><dd><span lang="es">Elige varios y no esperes a que acabe el primero.</span><span lang="en">Pick several and don’t wait for the first one to finish.</span></dd></div>
+  </dl>
+</section>
+
+<section class="ancho dos" id="instalar" tabindex="-1" style="outline:none">
+  <h2><span lang="es">Instalar Grabo</span><span lang="en">Install Grabo</span></h2>
+  <ol class="pasos">
+    <li><h3><span lang="es">Descarga y descomprime</span><span lang="en">Download and unzip</span></h3><p class="gris"><span lang="es">Deja la carpeta en un sitio fijo: el navegador la usa desde ahí.</span><span lang="en">Keep the folder somewhere permanent: the browser runs it from there.</span></p></li>
+    <li><h3><span lang="es">Activa el modo de desarrollador</span><span lang="en">Turn on Developer mode</span></h3><p class="gris"><span lang="es">Está en <code>chrome://extensions</code>, o en <code>edge://extensions</code> si usas Edge.</span><span lang="en">You will find it in <code>chrome://extensions</code>, or <code>edge://extensions</code> in Edge.</span></p></li>
+    <li><h3><span lang="es">Carga la carpeta</span><span lang="en">Load the folder</span></h3><p class="gris"><span lang="es">Pulsa «Cargar descomprimida» y elige la carpeta <code>grabo</code>.</span><span lang="en">Press “Load unpacked” and choose the <code>grabo</code> folder.</span></p></li>
+    <li><h3><span lang="es">Activa los vídeos</span><span lang="en">Enable videos</span></h3><p class="gris"><span lang="es">En Windows, abre una vez <code>motor\instalar.bat</code> y vuelve a cargar la extensión. Necesita <a href="https://www.python.org/downloads/">Python</a> y ffmpeg.</span><span lang="en">On Windows, open <code>motor\instalar.bat</code> once and reload the extension. It needs <a href="https://www.python.org/downloads/">Python</a> and ffmpeg.</span></p></li>
+    <li><h3><span lang="es">Abre el panel</span><span lang="en">Open the panel</span></h3><p class="gris"><span lang="es">Con el icono o con <code>Alt+Shift+A</code>.</span><span lang="en">With the icon or <code>Alt+Shift+A</code>.</span></p></li>
+  </ol>
+</section>
+
+<section class="ancho dos" style="padding-top:0">
+  <h2><span lang="es">Antes de instalar</span><span lang="en">Before you install</span></h2>
+  <dl>
+    <div><dt><span lang="es">Qué no baja</span><span lang="en">What it can’t download</span></dt><dd><span lang="es">Vídeos con DRM como los de Netflix o Disney+, emisiones en directo y vídeos que exigen iniciar sesión, salvo los de Instagram.</span><span lang="en">DRM-protected video such as Netflix or Disney+, live broadcasts, and videos that require signing in, except Instagram.</span></dd></div>
+    <div><dt><span lang="es">Sin Windows</span><span lang="en">Without Windows</span></dt><dd><span lang="es">Bajan las imágenes, los GIF y los archivos de vídeo directos. El motor para YouTube y similares solo se instala en Windows.</span><span lang="en">Images, GIFs and direct video files still download. The engine for YouTube and similar sites only installs on Windows.</span></dd></div>
+    <div><dt><span lang="es">Tus datos</span><span lang="en">Your data</span></dt><dd><span lang="es">Grabo no tiene servidor ni analítica. Para encontrar los medios puede leer las páginas que visitas, y las descargas van directas del sitio a tu equipo.</span><span lang="en">Grabo has no server and no analytics. To find media it can read the pages you visit, and downloads go straight from the site to your computer.</span></dd></div>
+    <div><dt><span lang="es">Idioma del panel</span><span lang="en">Panel language</span></dt><dd><span lang="es">El panel está en español.</span><span lang="en">The panel is in Spanish for now.</span></dd></div>
+    <div><dt><span lang="es">Uso responsable</span><span lang="en">Fair use</span></dt><dd><span lang="es">Guarda solo lo que tengas derecho a guardar y respeta las normas de cada sitio.</span><span lang="en">Save only what you have the right to save, and follow each site’s rules.</span></dd></div>
+  </dl>
+</section>
+
+<section class="apoyo">
+  <div class="ancho">
+    <h2><span lang="es">¿Te sirve? Dale una estrella</span><span lang="en">Useful? Give it a star</span></h2>
+    <p class="gris"><span lang="es">Grabo es gratis y su código está a la vista. Una estrella ayuda a que más gente lo encuentre, y un aviso de error ayuda a arreglarlo.</span><span lang="en">Grabo is free and its code is there to read. A star helps more people find it, and a bug report helps fix it.</span></p>
+    <div class="botones">
+      <a class="boton lleno" href="https://github.com/eyvercv/media-downloader"><span lang="es">Dar una estrella en GitHub</span><span lang="en">Star it on GitHub</span></a>
+      <a class="boton" href="https://github.com/eyvercv/media-downloader/issues"><span lang="es">Avisar de un error</span><span lang="en">Report a bug</span></a>
+      <a class="boton" data-descarga href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip"><span lang="es">Descargar Grabo</span><span lang="en">Download Grabo</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="ancho">
+  <p><span lang="es">Hecho por <a href="https://eyver.my/">eyvercv</a>.</span><span lang="en">Made by <a href="https://eyver.my/">eyvercv</a>.</span></p>
+  <p><span lang="es">Capturas de páginas públicas: foto de pavo real de Wilfredo Rodríguez (CC0), Big Buck Bunny de Blender Foundation y Wikimedia Commons. Grabo no tiene relación con los sitios que aparecen.</span><span lang="en">Screenshots of public pages: peacock photo by Wilfredo Rodríguez (CC0), Big Buck Bunny by Blender Foundation, and Wikimedia Commons. Grabo is not affiliated with the sites shown.</span></p>
+</footer>
+
+<script>
+const raiz = document.documentElement, botones = document.querySelectorAll('[data-idioma]')
+const poner = (l) => { raiz.lang = l; for (const b of botones) b.setAttribute('aria-pressed', b.dataset.idioma === l) }
+poner(raiz.lang)
+for (const b of botones) b.onclick = () => { poner(b.dataset.idioma); try { localStorage.setItem('grabo-idioma', raiz.lang) } catch {} }
+// Quien descarga necesita los pasos justo después.
+const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches
+for (const a of document.querySelectorAll('[data-descarga]')) a.addEventListener('click', () => {
+  const pasos = document.getElementById('instalar')
+  pasos.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth' }); pasos.focus({ preventScroll: true })
+})
+// El vídeo corre solo mientras se ve.
+if (!quieto) {
+  const ojo = new IntersectionObserver((es) => { for (const { target, isIntersecting } of es) isIntersecting ? target.play().catch(() => {}) : target.pause() }, { threshold: .5 })
+  for (const v of document.querySelectorAll('video')) ojo.observe(v)
+}
+</script>
+</body>
+</html>

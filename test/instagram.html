@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Perfil (simulado)</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(3, 300px); gap: 4px; padding: 20px; }
+  .grid img { width: 300px; height: 300px; background: #ccc; }
+  [role=dialog] { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; }
+  article { width: 600px; height: 600px; background: #fff; overflow: hidden; position: relative; }
+  ul { display: flex; margin: 0; padding: 0; list-style: none; width: 1800px; }
+  li { width: 600px; height: 520px; flex: none; }
+  li img, li video { width: 600px; height: 520px; background: #999; display: block; }
+  .avatar { width: 32px; height: 32px; }
+</style></head>
+<body>
+  <div class="grid">
+    <img src="/img/grid1.jpg"><img src="/img/grid2.jpg"><img src="/img/anim.gif">
+    <video src="https://video.twimg.com/tweet_video/gatito.mp4" width="300" height="300"></video>
+    <video src="https://cdn.x/hls/playlist.m3u8" width="300" height="300"></video>
+    <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" width="300" height="170"></iframe>
+    <div style="position:relative;width:300px;height:300px">
+      <video src="/img/clip.mp4" width="300" height="300"></video>
+      <img src="/img/portada-clip.jpg" style="position:absolute;inset:0">
+    </div>
+  </div>
+  <div role="dialog" aria-modal="true">
+    <article>
+      <a href="/usuario/"><img class="avatar" src="/img/avatar.jpg"></a>
+      <ul>
+        <li><img src="/img/slide1-320.jpg" srcset="/img/slide1-320.jpg 320w, /img/slide1-1080.jpg 1080w"></li>
+        <li><img src="/img/slide2.jpg"></li>
+        <li><video id="reel" poster="/img/reel-portada.jpg"></video></li>
+      </ul>
+      <a href="/p/ABC123/">hace 2 h</a>
+    </article>
+  </div>
+  <div role="dialog" style="position:fixed;left:0;right:0;bottom:0;height:70px;background:#fff">Cookies <img src="/img/logo-cookies.png" width="100" height="60"></div>
+  <video id="vacio" width="300" height="200"></video>
+  <a href="/wiki/File:Pagina_de_archivo.jpg">Archivo</a>
+  <img src="/img/tira-logo.png" style="width:300px;height:20px">
+  <span style="display:inline-block;width:32px;height:32px;background-image:url(/img/icono-fondo.png)"></span>
+  <script>
+    // Variante sin vista previa ni vídeos reales: solo quedan el aviso de cookies y un <video> vacío.
+    if (location.search.includes('sin-modal')) for (const s of ['[role=dialog]:has(article)', 'video[src*=m3u8]', 'iframe']) document.querySelector(s).remove()
+  </script>
+</body>
+</html>
