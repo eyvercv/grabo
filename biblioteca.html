@@ -23,16 +23,29 @@
       <div class="barra">
         <label for="buscar">Buscar</label>
         <input id="buscar" type="search" placeholder="Nombre, texto o sitio">
-        <label for="tipo">Tipo</label>
-        <select id="tipo">
-          <option value="">Todos</option><option value="imagen">Imágenes</option><option value="gif">GIF</option>
-          <option value="video">Vídeos</option><option value="audio">Audio</option><option value="texto">Textos</option>
-        </select>
+        <button type="button" class="desplegar" id="tipo">Todos los tipos</button>
+        <button type="button" class="desplegar" id="carpeta-opciones" hidden>Carpeta</button>
       </div>
+      <section class="seleccion" aria-label="Selección de recursos">
+        <button type="button" id="seleccionar">Seleccionar todo</button>
+        <button type="button" id="limpiar" hidden>Limpiar selección</button>
+        <span id="seleccion-total" aria-live="polite"></span>
+        <button type="button" class="desplegar" id="mover" hidden>Mover a</button>
+        <button type="button" class="peligro" id="eliminar" hidden>Quitar selección</button>
+      </section>
       <p id="estado" role="status"></p>
       <ul id="recursos"></ul>
     </main>
   </div>
+  <div id="menu" popover="auto" class="menu"></div>
+  <dialog id="confirmar" aria-labelledby="confirmar-titulo">
+    <h2 id="confirmar-titulo"></h2>
+    <p id="confirmar-detalle"></p>
+    <form method="dialog" class="acciones">
+      <button value="cancelar" autofocus>Cancelar</button>
+      <button value="aceptar" class="peligro">Confirmar</button>
+    </form>
+  </dialog>
   <script src="biblioteca.js"></script>
 </body>
 </html>

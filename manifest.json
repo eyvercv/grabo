@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Grabo",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt9R5n+l6TASHcioo5Je0EWEGVudSNrI3sXVn0aTZzhDcr1kEbEZKxR1/MvJ5cSeu28wn0tPMhur8XHmf/XQa9t9D8ijtmhG3Sh+dcpptsPOoYz4SCmfLJDqiMPGrnP7r6xjRobih95Q1Y4cCjLYK6ZmAw9pHO3siFv9EmNy1x0OaJsxDN/ikwojoZJJv69cexHnl3rwTrpz5P6h1zYIOVXDQly5SLAOwV0TxMU0aF0wOZWD6d+YVjLoM+XqtDXHe37Aor/YHpBvJCbISK3/H3bvOtL+kqq2CnlXuODiVmOHsIU2Z9szun1P17H9zhJRz0TmaFjtNaluqy56MY3bauwIDAQAB",
   "description": "Lo que ves, a tu disco: el vídeo que suena en la máxima calidad, con un botón. También imágenes y GIF de cualquier web.",
   "icons": { "16": "iconos/grabo-16.png", "32": "iconos/grabo-32.png", "48": "iconos/grabo-48.png", "128": "iconos/grabo-128.png" },

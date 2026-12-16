@@ -5,7 +5,7 @@
 <p align="center">
   <b>What you see, on your disk.</b><br>
   <i>Save the video, photo or GIF you have open on any website, with one button.</i><br>
-  <sub>Version 2.2.1 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/grabo/">Website</a> · <a href="https://github.com/eyvercv/grabo">Star the project</a></sub>
+  <sub>Version 2.3.0 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/grabo/">Website</a> · <a href="https://github.com/eyvercv/grabo">Star the project</a></sub>
 </p>
 
 <p align="center">
@@ -88,7 +88,11 @@ Grabo is a Chrome extension with a **side panel**. Open it with the icon or `Alt
 
 Hover over an image, GIF, video or audio to bookmark it in a named folder, transcribe its audio to a TXT named after the media, or download it. Video downloads offer the original or MP3 audio. In the side panel, open **Biblioteca** to create folders, search saved items and reveal their files. Right-click selected text and choose **Guardar selección en Grabo** to save it in the active folder.
 
-Biblioteca keeps bookmarks and selected text. Transcripts are stored under `Downloads/Grabo/Biblioteca`. The file manager opens when downloads finish. After upgrading, rerun `motor/instalar.bat` for MP3 conversion and local transcription. The first transcription downloads the multilingual Whisper Base model. Processing then runs on your computer.
+Biblioteca keeps bookmarks and selected text. Transcripts are stored under `Downloads/Grabo/Biblioteca`. The file manager opens when downloads finish. After upgrading, rerun `motor/instalar.bat` for MP3 conversion and local transcription. Each model downloads on first use. Processing runs on your computer.
+
+In **Biblioteca**, select an entire folder, move or remove several items, or delete a folder and move its contents elsewhere. Removing entries keeps downloaded files on disk.
+
+On YouTube, the voice button offers creator captions, automatic captions and available translations. Export TXT or SRT without downloading the video. Local transcription offers a fast mode (Whisper Tiny) and a more accurate mode (Whisper Base).
 
 ## Brand
 

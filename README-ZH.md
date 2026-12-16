@@ -5,7 +5,7 @@
 <p align="center">
   <b>你所看到的，存进硬盘。</b><br>
   <i>一键保存你在任意网站上打开的视频、图片或 GIF。</i><br>
-  <sub>版本 2.2.1 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/grabo/">网站</a> · <a href="https://github.com/eyvercv/grabo">点个星标</a></sub>
+  <sub>版本 2.3.0 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/grabo/">网站</a> · <a href="https://github.com/eyvercv/grabo">点个星标</a></sub>
 </p>
 
 <p align="center">
@@ -88,7 +88,11 @@ Grabo 是一个带 **侧边栏** 的 Chrome 扩展。点击图标或按 `Alt+Shi
 
 将鼠标悬停在图片、GIF、视频或音频上，即可添加到文件夹书签、将语音转写为与媒体同名的 TXT 或下载。视频支持下载原文件或仅保存 MP3。打开侧边栏中的 **Biblioteca** 可新建文件夹、搜索并定位文件。选中文本后，右键选择 **Guardar selección en Grabo**，即可存入当前文件夹。
 
-资料库保存书签和选中的文本。转写文件保存在 `下载/Grabo/Biblioteca`。下载完成后会打开所在文件夹。升级后请重新运行 `motor/instalar.bat` 以启用 MP3 转换和转写。首次转写会下载 Whisper Base 多语言模型，转写在本机运行。
+资料库保存书签和选中的文本。转写文件保存在 `下载/Grabo/Biblioteca`。下载完成后会打开所在文件夹。升级后请重新运行 `motor/instalar.bat` 以启用 MP3 转换和转写。各模型首次使用时下载，转写在本机运行。
+
+在 **Biblioteca** 中可以全选文件夹、批量移动或移除条目，也可以删除文件夹并将其内容转移到其他文件夹。移除条目会保留已下载的文件。
+
+在 YouTube 上，语音按钮提供创作者字幕、自动字幕和可用的翻译字幕。无需下载视频即可导出 TXT 或 SRT。本地转写提供快速模式（Whisper Tiny）和高精度模式（Whisper Base）。
 
 ## 品牌
 

@@ -19,17 +19,19 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import yt_dlp
 from yt_dlp.downloader import PROTOCOL_MAP
 from yt_dlp.downloader.fragment import FragmentFD
 from yt_dlp.downloader.http import HttpFD
 from yt_dlp.networking import Request
+from yt_dlp.networking.exceptions import HTTPError
 from yt_dlp.utils import DownloadCancelled, DownloadError, sanitize_filename
 
 PARTES = 16  # trozos a la vez por vídeo
 A_LA_VEZ = 3  # vídeos a la vez
+LIMITE_SUBTITULOS = 16 << 20
 TROZO = 4 << 20
 CALIDADES = {'2160', '1440', '1080', '720', '480', '360'}
 VIGENCIA = 600  # s: los enlaces firmados de los sitios suelen durar más; pasado esto se vuelve a leer la página
@@ -126,15 +128,15 @@ def revelar(archivo):
 
 
 @functools.lru_cache(maxsize=1)
-def modelo_voz():
+def modelo_voz(nombre):
     try:
         from faster_whisper import WhisperModel
     except ImportError:
         raise ValueError('falta el motor de transcripción: vuelve a ejecutar motor\\instalar.bat') from None
-    return WhisperModel('base', device='cpu', compute_type='int8')
+    return WhisperModel(nombre, device='cpu', compute_type='int8')
 
 
-def transcribir(archivo, cancelado):
+def transcribir(archivo, cancelado, detallada=False):
     import numpy as np
     programa = ffmpeg()
     if not programa:
@@ -147,7 +149,8 @@ def transcribir(archivo, cancelado):
     )
     if audio.returncode or not audio.stdout:
         raise ValueError('no se pudo leer la pista de audio')
-    segmentos, _ = modelo_voz().transcribe(np.frombuffer(audio.stdout, dtype='<f4'), beam_size=1, vad_filter=True)
+    modelo = modelo_voz('base' if detallada else 'tiny')
+    segmentos, _ = modelo.transcribe(np.frombuffer(audio.stdout, dtype='<f4'), beam_size=1, vad_filter=True)
     lineas = []
     for segmento in segmentos:
         if cancelado.is_set():
@@ -190,6 +193,106 @@ def opciones_lectura(url, pagina):
     if es_web(pagina) and pagina != url:  # también para reproductores incrustados que solo abren desde su web
         opciones['http_headers'] = {'Referer': pagina}
     return opciones
+
+
+def youtube_url(url):
+    if not es_web(url):
+        raise ValueError('enlace de YouTube no válido')
+    p = urlsplit(url)
+    ruta = p.path.strip('/').split('/')
+    if p.hostname == 'youtu.be':
+        ident = ruta[0]
+    elif p.hostname in {'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com',
+                        'youtube-nocookie.com', 'www.youtube-nocookie.com'}:
+        ident = parse_qs(p.query).get('v', [''])[0] if ruta == ['watch'] else (
+            ruta[1] if len(ruta) == 2 and ruta[0] in {'shorts', 'embed', 'live'} else '')
+    else:
+        ident = ''
+    if not re.fullmatch(r'[\w-]{11}', ident, re.ASCII):
+        raise ValueError('enlace de YouTube no válido')
+    return f'https://www.youtube.com/watch?v={ident}'
+
+
+@functools.lru_cache(maxsize=8)
+def mapa_subtitulos(url, vigencia):
+    opciones = opciones_lectura(url, url)
+    opciones.update(ignore_no_formats_error=True, extractor_args={'youtube': {'skip': ['hls', 'dash']}})
+    with yt_dlp.YoutubeDL(opciones) as ydl:
+        info = ydl.extract_info(url, download=False, process=False)
+    pistas = {}
+    for campo, tipo in (('subtitles', 'creador'), ('automatic_captions', 'automático')):
+        for codigo, formatos in (info.get(campo) or {}).items():
+            if codigo == 'live_chat' or not re.fullmatch(r'[\w-]{1,35}', codigo, re.ASCII):
+                continue
+            pista = next((f for f in formatos if f.get('ext') == 'json3' and es_web(f.get('url'))), None)
+            if pista and codigo not in pistas:
+                parametros = parse_qs(urlsplit(pista['url']).query)
+                idioma = (parametros.get('tlang') or parametros.get('lang') or [codigo])[0]
+                pistas[codigo] = {'codigo': codigo, 'nombre': pista.get('name') or codigo, 'idioma': idioma,
+                                  'tipo': 'traducido' if 'tlang' in parametros else tipo, 'url': pista['url']}
+    return info.get('title') or info.get('id') or 'YouTube', pistas
+
+
+def pistas_youtube(url):
+    return mapa_subtitulos(youtube_url(url), int(time.monotonic() // 300))
+
+
+def texto_subtitulos(documento, formato):
+    bloques = []
+    for evento in documento.get('events', []):
+        texto = ' '.join(''.join(s.get('utf8', '') for s in evento.get('segs', [])).split())
+        if not texto:
+            continue
+        inicio = max(0, int(evento.get('tStartMs', 0)))
+        fin = inicio + max(1, int(evento.get('dDurationMs', 1000)))
+        if bloques and evento.get('aAppend') and inicio <= bloques[-1][1]:
+            antes, termina, linea = bloques[-1]
+            bloques[-1] = (antes, max(fin, termina), f'{linea} {texto}')
+        elif not bloques or texto != bloques[-1][2] or inicio > bloques[-1][1]:
+            bloques.append((inicio, fin, texto))
+        else:
+            antes, termina, linea = bloques[-1]
+            bloques[-1] = (antes, max(fin, termina), linea)
+    if not bloques:
+        raise ValueError('YouTube no devolvió texto para esta pista')
+    if formato == 'txt':
+        return '\n'.join(texto for _, _, texto in bloques) + '\n'
+
+    def tiempo(ms):
+        segundos, resto = divmod(ms, 1000)
+        minutos, segundos = divmod(segundos, 60)
+        horas, minutos = divmod(minutos, 60)
+        return f'{horas:02}:{minutos:02}:{segundos:02},{resto:03}'
+
+    return '\n\n'.join(f'{n}\n{tiempo(ini)} --> {tiempo(fin)}\n{texto}'
+                       for n, (ini, fin, texto) in enumerate(bloques, 1)) + '\n'
+
+
+def descargar_subtitulos(pedido):
+    formato, codigo = pedido.get('formato'), pedido.get('idioma')
+    if formato not in ('txt', 'srt') or not isinstance(codigo, str):
+        raise ValueError('formato o idioma de subtítulos no válido')
+    titulo, pistas = pistas_youtube(pedido.get('url'))
+    if codigo not in pistas:
+        raise ValueError('YouTube ya no ofrece esta pista de subtítulos')
+    try:
+        with yt_dlp.YoutubeDL(opciones_lectura(pedido['url'], pedido['url'])) as ydl:
+            with ydl.urlopen(Request(pistas[codigo]['url'])) as respuesta:
+                cuerpo = respuesta.read(LIMITE_SUBTITULOS + 1)
+    except HTTPError as error:
+        if error.status == 429:
+            raise ValueError('YouTube limitó esta pista. Prueba otro idioma o usa la transcripción local.') from None
+        raise
+    if len(cuerpo) > LIMITE_SUBTITULOS:
+        raise ValueError('la pista de subtítulos supera el tamaño permitido')
+    contenido = texto_subtitulos(json.loads(cuerpo), formato)
+    destino = carpeta_biblioteca(pedido.get('carpeta'))
+    destino.mkdir(parents=True, exist_ok=True)
+    nombre = sanitize_filename(str(titulo), restricted=False)[:110].strip('. ') or 'YouTube'
+    with tempfile.TemporaryDirectory(prefix='.subtitulos-', dir=destino) as temporal:
+        archivo = Path(temporal) / f'{nombre} [{codigo}].{formato}'
+        archivo.write_text(contenido, encoding='utf-8')
+        return [guardar(archivo, destino)]
 
 
 def preparar(pedido):
@@ -320,7 +423,9 @@ def bajar(pedido, avisar, cancelado):
                 'retry_sleep_functions': {'fragment': lambda n: min(2 ** n / 2, 8), 'http': lambda n: min(2 ** n / 2, 8)},
                 'match_filter': filtro, 'progress_hooks': [progreso], 'postprocessor_hooks': [uniendo], 'post_hooks': [hechos.append],
             }
-            if modo in ('audio', 'transcribir'):
+            if modo == 'transcribir':
+                opciones['format'] = 'worstaudio[abr>=48]/bestaudio/best'
+            elif modo == 'audio':
                 opciones['format'] = 'bestaudio/best'
             if modo == 'audio':
                 opciones['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '192'}]
@@ -354,7 +459,7 @@ def bajar(pedido, avisar, cancelado):
             raise fallo
         if modo == 'transcribir':
             avisar({'estado': 'progreso', 'fase': 'transcribiendo'})
-            hechos = [transcribir(h, cancelado) for h in hechos]
+            hechos = [transcribir(h, cancelado, pedido.get('detallada') is True) for h in hechos]
         return [guardar(h, destino) for h in hechos]
 
 
@@ -377,13 +482,20 @@ def servir(entrada, salida):
             if 'revelar' in pedido:
                 revelar(pedido['revelar'])
                 archivos = []
+            elif pedido.get('modo') == 'listar-subtitulos':
+                _, pistas = pistas_youtube(pedido.get('url'))
+                lista = [{k: pista[k] for k in ('codigo', 'nombre', 'tipo', 'idioma')} for pista in pistas.values()]
+                enviar({'id': ident, 'estado': 'listo', 'pistas': lista})
+                return
+            elif pedido.get('modo') == 'subtitulos':
+                archivos = descargar_subtitulos(pedido)
             else:
                 archivos = bajar(pedido, lambda m: enviar({'id': ident, **m}), trabajos[ident])
-                if pedido.get('abrir') and archivos:
-                    try:
-                        revelar(archivos[0])
-                    except (OSError, ValueError):
-                        pass
+            if pedido.get('abrir') and archivos:
+                try:
+                    revelar(archivos[0])
+                except (OSError, ValueError):
+                    pass
             enviar({'id': ident, 'estado': 'listo', 'archivos': archivos})
         except Exception as e:
             enviar({'id': ident, 'estado': 'error', 'error': 'cancelada' if trabajos[ident].is_set() else explicar(e)})
@@ -402,7 +514,7 @@ def servir(entrada, salida):
                 break
             mensaje = json.loads(cuerpo)
             if mensaje.get('capacidad') is True:
-                enviar({'id': mensaje.get('id'), 'estado': 'listo', 'version': 2})
+                enviar({'id': mensaje.get('id'), 'estado': 'listo', 'version': 3})
             elif 'preparar' in mensaje:
                 preparar(mensaje['preparar'])
             elif 'cancelar' in mensaje:

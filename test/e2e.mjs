@@ -171,6 +171,7 @@ try {
       '" style="position:relative;top:-45px;width:260px;height:180px"></a></div>',
   }))
   const biblioteca = await ctx.newPage()
+  biblioteca.setDefaultTimeout(8000)
   await biblioteca.setViewportSize({ width: 390, height: 844 })
   await biblioteca.goto('chrome-extension://' + ID + '/biblioteca.html')
   await biblioteca.locator('#nombre').fill('Notas')
@@ -214,13 +215,89 @@ try {
   const guardados = await biblioteca.evaluate(async () => (await chrome.storage.local.get('activa')).activa)
   assert.equal(guardados, 'Notas')
   assert.equal(await biblioteca.evaluate(async () => (await chrome.downloads.search({})).length), descargasAntes)
-  await fila.getByLabel(/Mover Reel exacto/).selectOption('General')
+  await fila.getByRole('button', { name: 'Acciones de Reel exacto' }).click()
+  await biblioteca.getByRole('button', { name: 'Mover a «General»' }).click()
   await fila.waitFor({ state: 'detached' })
   await biblioteca.getByRole('button', { name: 'General', exact: true }).click()
   await fila.waitFor()
   await biblioteca.getByRole('button', { name: 'Notas', exact: true }).click()
+  await biblioteca.getByRole('button', { name: 'Todos los tipos' }).click()
+  await biblioteca.getByRole('button', { name: 'Texto', exact: true }).click()
   await biblioteca.locator('#buscar').fill('Frase guardada')
-  assert.equal(await biblioteca.locator('#recursos li').count(), 1)
+  assert.equal(await biblioteca.getByRole('checkbox').count(), 1)
+  await biblioteca.getByRole('button', { name: 'Seleccionar toda la carpeta' }).click()
+  await biblioteca.getByText('1 seleccionado', { exact: true }).waitFor()
+  await biblioteca.getByRole('button', { name: 'Mover a', exact: true }).click()
+  await biblioteca.locator('#menu').getByRole('button', { name: 'General', exact: true }).click()
+  await biblioteca.getByRole('button', { name: 'Carpeta', exact: true }).click()
+  await biblioteca.getByRole('button', { name: 'Eliminar carpeta y sus entradas' }).click()
+  await biblioteca.getByRole('button', { name: 'Confirmar' }).click()
+  await biblioteca.getByRole('navigation', { name: 'Carpetas' }).getByRole('button', { name: 'Notas' }).waitFor({ state: 'detached' })
+  await biblioteca.getByRole('button', { name: 'General', exact: true }).click()
+  await biblioteca.getByText('Frase guardada en la biblioteca', { exact: true }).waitFor()
+  await biblioteca.locator('#nombre').fill('Archivo')
+  await biblioteca.getByRole('button', { name: 'Crear', exact: true }).click()
+  await biblioteca.getByRole('heading', { name: 'Archivo' }).waitFor()
+  await biblioteca.getByRole('button', { name: 'General', exact: true }).click()
+  await biblioteca.getByRole('button', { name: 'Carpeta', exact: true }).click()
+  await biblioteca.getByRole('button', { name: 'Mover todo a «Archivo» y eliminar carpeta' }).click()
+  await biblioteca.getByRole('button', { name: 'Confirmar' }).click()
+  await biblioteca.getByRole('heading', { name: 'Archivo' }).waitFor()
+  await biblioteca.getByRole('button', { name: 'General', exact: true }).waitFor({ state: 'detached' })
+  await biblioteca.getByRole('button', { name: 'Seleccionar toda la carpeta' }).click()
+  await biblioteca.getByText('2 seleccionados', { exact: true }).waitFor()
+  await biblioteca.getByRole('button', { name: 'Quitar selección' }).click()
+  await biblioteca.getByRole('button', { name: 'Confirmar' }).click()
+  await biblioteca.getByRole('checkbox').first().waitFor({ state: 'detached' })
+  assert.equal(await biblioteca.evaluate(async () => Object.keys(await chrome.storage.local.get()).filter((k) => k.startsWith('recurso-')).length), 0)
+
+  const youtube = 'https://www.youtube.com/watch?v=arj7oStGLkU'
+  await ctx.route(youtube, (r) => r.fulfill({ contentType: 'text/html',
+    body: '<video src="data:video/mp4;base64,' + clip.toString('base64') +
+      '" style="position:absolute;top:20px;left:20px;width:260px;height:180px"></video>',
+  }))
+  await sw.evaluate(() => {
+    globalThis.trabajoNativo = async (pedido) => {
+      globalThis.__subtitulos = pedido
+      return pedido.modo === 'listar-subtitulos'
+        ? [{ nombre: 'Español', codigo: 'es', tipo: 'traducido' }, { nombre: 'English', codigo: 'en', tipo: 'creador' }]
+        : ['C:/Downloads/Grabo/Biblioteca/General/Entrevista [es].srt']
+    }
+  })
+  await pagina.goto(youtube)
+  await pagina.bringToFront()
+  await pagina.mouse.move(140, 120)
+  await pagina.mouse.click(225, 41)
+  const documentoVoz = await cdp.send('DOM.getDocument')
+  const hostVoz = await cdp.send('DOM.querySelector', { nodeId: documentoVoz.root.nodeId, selector: '[data-grabo-controles]' })
+  const nodoVoz = await cdp.send('DOM.describeNode', { nodeId: hostVoz.nodeId, pierce: true })
+  const { nodeIds: [sombraVoz] } = await cdp.send('DOM.pushNodesByBackendIdsToFrontend', {
+    backendNodeIds: [nodoVoz.node.shadowRoots[0].backendNodeId],
+  })
+  async function elegirVoz(selector) {
+    const hasta = Date.now() + 5000
+    do {
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: sombraVoz, selector })
+      if (nodeId) {
+        await cdp.send('DOM.focus', { nodeId })
+        await pagina.keyboard.press('Enter')
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    } while (Date.now() < hasta)
+    assert.fail('No apareció el selector de subtítulos: ' + selector)
+  }
+  await elegirVoz('.formato button:nth-child(2)')
+  await elegirVoz('.pistas button:nth-child(2)')
+  await biblioteca.locator('#buscar').fill('')
+  await biblioteca.getByRole('heading', { name: 'Entrevista [es].srt' }).waitFor()
+  const pista = await sw.evaluate(() => globalThis.__subtitulos)
+  assert.equal(pista.idioma, 'es')
+  assert.equal(pista.formato, 'srt')
+  await biblioteca.getByRole('button', { name: 'Acciones de Entrevista [es].srt' }).click()
+  await biblioteca.getByRole('button', { name: 'Quitar de la biblioteca' }).click()
+  await biblioteca.getByRole('button', { name: 'Confirmar' }).click()
+  await biblioteca.getByRole('heading', { name: 'Entrevista [es].srt' }).waitFor({ state: 'detached' })
   console.log('E2E OK (extensión real) ·', elegidos, 'elegidos')
 } finally {
   await ctx.close()

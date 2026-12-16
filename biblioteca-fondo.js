@@ -17,31 +17,83 @@ function nombreCarpeta(valor) {
   return nombre
 }
 
+let conexion, siguienteTrabajo = 1
+const esperando = new Map()
+
+function enviarTrabajo(sesion, id, cliente) {
+  const nuevo = ['subtitulos', 'listar-subtitulos'].includes(cliente.pedido.modo)
+  if (sesion.version >= (nuevo ? 3 : 2)) sesion.puerto.postMessage({ id, ...cliente.pedido })
+  else {
+    esperando.delete(id)
+    cliente.reject(new Error(AVISO_MOTOR))
+  }
+}
+
+function dejarMotorEnEspera(sesion) {
+  clearTimeout(sesion.inactividad)
+  if (!esperando.size) {
+    sesion.inactividad = setTimeout(() => {
+      if (conexion !== sesion || esperando.size) return
+      conexion = null
+      sesion.puerto.disconnect()
+    }, 60000)
+  }
+}
+
 function trabajoNativo(pedido) {
-  return new Promise((resolve, reject) => {
+  if (!conexion) {
     const puerto = chrome.runtime.connectNative(HOST_BIBLIOTECA)
+    const sesion = conexion = { puerto, version: null }
     puerto.onDisconnect.addListener(() => {
       void chrome.runtime.lastError
-      reject(new Error(AVISO_MOTOR))
+      if (conexion !== sesion) return
+      clearTimeout(sesion.inactividad)
+      conexion = null
+      for (const cliente of esperando.values()) cliente.reject(new Error(AVISO_MOTOR))
+      esperando.clear()
     })
     puerto.onMessage.addListener((m) => {
+      if (conexion !== sesion) return
       if (m.id === 0) {
-        if (m.version === 2) puerto.postMessage({ id: 1, ...pedido })
-        else { reject(new Error(AVISO_MOTOR)); puerto.disconnect() }
-        return
+        sesion.version = Number(m.version) || 0
+        for (const [id, cliente] of esperando) enviarTrabajo(sesion, id, cliente)
+      } else if (m.estado !== 'progreso') {
+        const cliente = esperando.get(m.id)
+        if (cliente) {
+          esperando.delete(m.id)
+          if (m.estado === 'listo') cliente.resolve(m.pistas ?? m.archivos)
+          else cliente.reject(new Error(m.error || AVISO_MOTOR))
+        }
       }
-      if (m.id !== 1 || m.estado === 'progreso') return
-      if (m.estado === 'listo') resolve(m.archivos)
-      else reject(new Error(m.error || AVISO_MOTOR))
-      puerto.disconnect()
+      dejarMotorEnEspera(sesion)
     })
     puerto.postMessage({ id: 0, capacidad: true })
+  }
+  const sesion = conexion
+  clearTimeout(sesion.inactividad)
+  return new Promise((resolve, reject) => {
+    const id = siguienteTrabajo++
+    const cliente = { pedido, resolve, reject }
+    esperando.set(id, cliente)
+    if (sesion.version !== null) enviarTrabajo(sesion, id, cliente)
+    dejarMotorEnEspera(sesion)
   })
 }
 
-async function anotar(datos) {
-  const clave = CLAVE_RECURSO + crypto.randomUUID()
-  await chrome.storage.local.set({ [clave]: { ...datos, fecha: Date.now() } })
+let colaBiblioteca = Promise.resolve()
+function enBiblioteca(tarea) {
+  const operacion = colaBiblioteca.then(tarea)
+  colaBiblioteca = operacion.catch(() => {})
+  return operacion
+}
+
+function anotar(datos) {
+  return enBiblioteca(async () => {
+    const opciones = await carpetas()
+    const carpeta = opciones.carpetas.includes(datos.carpeta) ? datos.carpeta : opciones.activa
+    const clave = CLAVE_RECURSO + crypto.randomUUID()
+    await chrome.storage.local.set({ [clave]: { ...datos, carpeta, fecha: Date.now() } })
+  })
 }
 
 async function descargarDirecto(url, filename) {
@@ -67,7 +119,7 @@ function urlWeb(valor, pagina) {
 
 async function accionMedio(m, sender) {
   if (!sender.tab || !/^https?:/.test(sender.url || '') ||
-      !['guardar', 'transcribir', 'descargar', 'audio'].includes(m.accion) ||
+      !['guardar', 'transcribir', 'descargar', 'audio', 'subtitulos', 'listar-subtitulos'].includes(m.accion) ||
       !['imagen', 'gif', 'video', 'audio'].includes(m.tipo)) throw new Error('Recurso no válido.')
   const pagina = new URL(sender.url)
   const reproducible = ['audio', 'video'].includes(m.tipo)
@@ -75,12 +127,18 @@ async function accionMedio(m, sender) {
   const directo = urlWeb(m.url, pagina) || (!reproducible && typeof m.url === 'string' && m.url.length <= 2e6 &&
     /^data:image\/(?:jpeg|png|gif|webp|avif|bmp)[;,]/i.test(m.url) ? m.url : '')
   const publicacion = reproducible && MEDIOS.plataforma(urlWeb(m.publicacion, pagina))?.url
+  const plataformaYoutube = [publicacion, directo, pagina.href]
+    .map((u) => MEDIOS.plataforma(u)).find((p) => p?.nombre === 'YouTube')
+  if (m.accion === 'listar-subtitulos') {
+    if (!reproducible || !plataformaYoutube) throw new Error('No se encontró un vídeo de YouTube.')
+    return { pistas: await trabajoNativo({ url: plataformaYoutube.url, modo: m.accion }) }
+  }
   const stream = reproducible && (!directo || MEDIOS.esStreaming(directo))
   const url = stream ? publicacion || directo || pagina.href : directo
   if (!url) throw new Error('El sitio no ofrece un archivo descargable.')
   const opciones = await carpetas()
   const carpeta = opciones.carpetas.includes(m.carpeta) ? m.carpeta : opciones.activa
-  const coleccion = m.accion === 'transcribir'
+  const coleccion = m.accion === 'transcribir' || m.accion === 'subtitulos'
   const fuente = publicacion || pagina.origin + pagina.pathname
   const tituloMedio = typeof m.titulo === 'string' ? m.titulo.trim().slice(0, 160) : ''
   const titulo = tituloMedio || sender.tab.title?.slice(0, 180) || pagina.hostname
@@ -91,6 +149,16 @@ async function accionMedio(m, sender) {
       : tituloMedio || (directo && !directo.startsWith('data:') ? MEDIOS.nombreArchivo(directo, m.tipo, 1) : titulo)
     await anotar({ ...datos, nombre, marcador: true, preview: preview || '', recurso: urlWeb(url, pagina) })
     return { texto: 'Guardado en ' + carpeta + '.' }
+  }
+  if (m.accion === 'subtitulos') {
+    if (!reproducible || !plataformaYoutube) throw new Error('No se encontró un vídeo de YouTube.')
+    const archivos = await trabajoNativo({
+      url: plataformaYoutube.url, modo: m.accion, carpeta, idioma: m.idioma, formato: m.formato, abrir: true,
+    })
+    for (const archivo of archivos) {
+      await anotar({ ...datos, fuente: plataformaYoutube.url, tipo: 'texto', archivo, nombre: archivo.split(/[\\/]/).pop() })
+    }
+    return { texto: 'Subtítulos guardados en ' + carpeta + '.' }
   }
   if (!stream && !['audio', 'transcribir'].includes(m.accion)) {
     const destino = 'Grabo/' + pagina.hostname.replace(/^www\./, '')
@@ -124,7 +192,7 @@ async function accionMedio(m, sender) {
   const archivos = await trabajoNativo({
     url: origen, pagina: pagina.href, titulo, sitio: pagina.hostname.replace(/^www\./, ''),
     manifiestos: listas.filter((l) => l.marco === sender.frameId).map((l) => urlWeb(l.url, pagina)).filter(Boolean),
-    modo: m.accion, abrir: true, titulo_publicacion: tituloPublicacion, ...(coleccion ? { carpeta } : {}),
+    modo: m.accion, abrir: true, detallada: m.detallada === true, titulo_publicacion: tituloPublicacion, ...(coleccion ? { carpeta } : {}),
   })
   if (coleccion) {
     for (const archivo of archivos) {
@@ -156,7 +224,6 @@ async function guardarSeleccion(info, tab) {
 }
 chrome.contextMenus.onClicked.addListener(guardarSeleccion)
 
-let colaCarpetas = Promise.resolve()
 async function gestionarBiblioteca(m, sender) {
   if (m.grabo === 'carpetas') return carpetas()
   if (m.grabo === 'medio') return accionMedio(m, sender)
@@ -167,7 +234,7 @@ async function gestionarBiblioteca(m, sender) {
     await trabajoNativo({ revelar: recurso.archivo })
     return {}
   }
-  const operacion = colaCarpetas.then(async () => {
+  return enBiblioteca(async () => {
     const opciones = await carpetas()
     if (m.grabo === 'crear') {
       const nombre = nombreCarpeta(m.nombre)
@@ -175,14 +242,29 @@ async function gestionarBiblioteca(m, sender) {
       await chrome.storage.local.set({ carpetas: [...opciones.carpetas, nombre], activa: nombre })
     } else if (m.grabo === 'activar' && opciones.carpetas.includes(m.nombre)) {
       await chrome.storage.local.set({ activa: m.nombre })
-    } else if (m.grabo === 'mover' && opciones.carpetas.includes(m.nombre) && typeof m.clave === 'string' && m.clave.startsWith(CLAVE_RECURSO)) {
-      const recurso = (await chrome.storage.local.get(m.clave))[m.clave]
-      if (recurso) await chrome.storage.local.set({ [m.clave]: { ...recurso, carpeta: m.nombre } })
+    } else if (m.grabo === 'mover' || m.grabo === 'eliminar') {
+      if (!Array.isArray(m.claves) || m.claves.some((clave) => typeof clave !== 'string' || !clave.startsWith(CLAVE_RECURSO))) {
+        throw new Error('Selección no válida.')
+      }
+      const recursos = Object.entries(await chrome.storage.local.get(m.claves))
+      if (m.grabo === 'eliminar') {
+        await chrome.storage.local.remove(recursos.map(([clave]) => clave))
+      } else {
+        if (!opciones.carpetas.includes(m.nombre)) throw new Error('La carpeta de destino ya no existe.')
+        await chrome.storage.local.set(Object.fromEntries(recursos.map(([clave, r]) => [clave, { ...r, carpeta: m.nombre }])))
+      }
+    } else if (m.grabo === 'eliminar-carpeta' && opciones.carpetas.includes(m.nombre)) {
+      const restantes = opciones.carpetas.filter((nombre) => nombre !== m.nombre)
+      if (m.destino && !restantes.includes(m.destino)) throw new Error('La carpeta de destino ya no existe.')
+      if (!restantes.length) restantes.push('General')
+      const activa = restantes.includes(opciones.activa) ? opciones.activa : m.destino || restantes[0]
+      const recursos = Object.entries(await chrome.storage.local.get()).filter(([clave, r]) => clave.startsWith(CLAVE_RECURSO) && r.carpeta === m.nombre)
+      if (!m.destino) await chrome.storage.local.remove(recursos.map(([clave]) => clave))
+      const cambios = m.destino ? Object.fromEntries(recursos.map(([clave, r]) => [clave, { ...r, carpeta: m.destino }])) : {}
+      await chrome.storage.local.set({ ...cambios, carpetas: restantes, activa })
     }
     return {}
   })
-  colaCarpetas = operacion.catch(() => {})
-  return operacion
 }
 
 chrome.runtime.onMessage.addListener((m, sender, responder) => {

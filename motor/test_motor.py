@@ -16,6 +16,16 @@ trozos = []
 
 class Web(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path.startswith('/pista.json3'):
+            cuerpo = json.dumps({'events': [
+                {'tStartMs': 1200, 'dDurationMs': 1800, 'segs': [{'utf8': 'Hola'}]},
+                {'tStartMs': 1450, 'dDurationMs': 1600, 'aAppend': 1, 'segs': [{'utf8': ' mundo'}]},
+            ]}).encode()
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+            return
         if self.path.startswith('/falta'):
             return self.send_error(404)
         rango = self.headers.get('Range')
@@ -78,9 +88,23 @@ with tempfile.TemporaryDirectory() as tmp:
             pass
     assert not [p for p in Path(tmp).rglob('.parcial-*')], 'sin restos'
     assert motor.conocido('https://www.youtube.com/watch?v=aqz-KE-bpKQ') and not motor.conocido('https://example.com/')
-    assert hablar({'id': 0, 'capacidad': True})[0]['version'] == 2
+    assert hablar({'id': 0, 'capacidad': True})[0]['version'] == 3
     carpeta = motor.carpeta_biblioteca('Notas de prueba')
     assert carpeta == Path(tmp) / 'Grabo' / 'Biblioteca' / 'Notas de prueba'
     assert motor.carpeta_biblioteca('../../fuera').parent == carpeta.parent
+    assert motor.youtube_url('https://youtu.be/arj7oStGLkU?t=80') == 'https://www.youtube.com/watch?v=arj7oStGLkU'
+    motor.pistas_youtube = lambda _: ('Entrevista', {
+        'es': {'codigo': 'es', 'nombre': 'Español', 'tipo': 'creador', 'idioma': 'es', 'url': f'{web}/pista.json3'},
+    })
+    peticion = {'url': 'https://www.youtube.com/watch?v=arj7oStGLkU', 'carpeta': 'General'}
+    r = hablar({'id': 1, 'modo': 'listar-subtitulos', **peticion},
+               {'id': 2, 'modo': 'subtitulos', 'idioma': 'es', 'formato': 'srt', **peticion},
+               {'id': 3, 'modo': 'subtitulos', 'idioma': 'es', 'formato': 'txt', **peticion})
+    assert r[1]['pistas'] == [{'codigo': 'es', 'nombre': 'Español', 'tipo': 'creador', 'idioma': 'es'}], r
+    srt, = map(Path, r[2]['archivos'])
+    txt, = map(Path, r[3]['archivos'])
+    assert srt.name == 'Entrevista [es].srt'
+    assert srt.read_text(encoding='utf-8') == '1\n00:00:01,200 --> 00:00:03,050\nHola mundo\n'
+    assert txt.read_text(encoding='utf-8') == 'Hola mundo\n'
     srv.shutdown()
 print('Motor OK')

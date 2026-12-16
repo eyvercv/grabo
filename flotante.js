@@ -14,7 +14,9 @@
     'svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
     '.menu,.aviso{position:absolute;background:#fffaf5;color:#24201d;box-shadow:0 4px 20px #0003;border:1px solid #ded8d1;border-radius:9px;font:13px system-ui;padding:8px}' +
     '.menu{pointer-events:auto;display:grid;gap:4px;min-width:145px;max-width:210px;max-height:55vh;overflow:auto}' +
-    '.menu button{text-align:left;overflow-wrap:anywhere}.aviso{bottom:16px;right:16px;max-width:min(340px,90vw)}'
+    '.menu button{text-align:left;overflow-wrap:anywhere}.aviso{bottom:16px;right:16px;max-width:min(340px,90vw)}' +
+    '.menu.voz{width:min(280px, calc(100vw - 12px));max-width:none}.voz input{width:100%;font:inherit;color:inherit;padding:6px;border:1px solid #ded8d1;border-radius:7px;background:#fff}' +
+    '.formato{display:flex;gap:5px}.formato button[aria-pressed=true]{background:#ffe8db}.pistas{display:grid;gap:4px}.voz p{margin:3px;color:#6d6159}'
   )
   sombra.adoptedStyleSheets = [css]
   const crear = (nombre, clase) => {
@@ -79,19 +81,101 @@
     return fondo && { tipo: M.tipoDe(fondo, 'img'), url: fondo }
   }
 
-  async function ejecutar(accion, recurso, carpeta) {
+  async function ejecutar(accion, recurso, carpeta, extras = {}) {
     menu.hidden = true
-    if (accion === 'transcribir') informar('Preparando audio y transcripción…')
+    if (accion === 'subtitulos') informar('Descargando subtítulos de YouTube…')
+    else if (accion === 'transcribir') informar('Preparando audio y transcripción…')
     else if (accion !== 'guardar') informar('Preparando el archivo…')
     try {
-      const r = await pedir({ grabo: 'medio', accion, ...recurso, carpeta })
+      const r = await pedir({ grabo: 'medio', accion, ...recurso, carpeta, ...extras })
       informar(r.texto)
     } catch (e) { informar(e.message) }
+  }
+
+  function ubicarMenu(boton) {
+    const r = boton.getBoundingClientRect()
+    menu.hidden = false
+    menu.style.left = Math.max(4, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 4)) + 'px'
+    menu.style.top = Math.max(4, r.bottom + menu.offsetHeight + 4 < innerHeight ? r.bottom + 4 : r.top - menu.offsetHeight - 4) + 'px'
+  }
+
+  function opcion(texto, elegir) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = texto
+    b.addEventListener('click', (e) => { if (e.isTrusted) elegir() })
+    return b
+  }
+
+  async function opcionesVoz(boton) {
+    const recurso = media
+    const turno = ++generacion
+    if (!menu.hidden && menu.dataset.accion === 'voz') { menu.hidden = true; return }
+    menu.classList.add('voz')
+    menu.dataset.accion = 'voz'
+    const local = [
+      opcion('Transcribir rápido · TXT', () => ejecutar('transcribir', recurso)),
+      opcion('Transcribir con más precisión · TXT', () => ejecutar('transcribir', recurso, undefined, { detallada: true })),
+    ]
+    const youtube = M.plataforma(recurso.publicacion || recurso.url || location.href)?.nombre === 'YouTube'
+    const avisoPistas = document.createElement('p')
+    menu.replaceChildren(...local)
+    if (youtube) {
+      avisoPistas.textContent = 'Buscando subtítulos de YouTube…'
+      avisoPistas.setAttribute('role', 'status')
+      menu.prepend(avisoPistas)
+    }
+    ubicarMenu(boton)
+    menu.querySelector('button')?.focus({ preventScroll: true })
+    if (!youtube) return
+
+    try {
+      const { pistas } = await pedir({ grabo: 'medio', accion: 'listar-subtitulos', ...recurso })
+      if (turno !== generacion || menu.hidden) return
+      if (!pistas.length) { avisoPistas.textContent = 'YouTube no ofrece subtítulos para este vídeo.'; return }
+      const buscar = document.createElement('input')
+      buscar.type = 'search'
+      buscar.placeholder = 'Buscar idioma'
+      buscar.setAttribute('aria-label', 'Buscar idioma de subtítulos')
+      const formatos = document.createElement('div')
+      formatos.className = 'formato'
+      const lista = document.createElement('div')
+      lista.className = 'pistas'
+      let formato = 'txt'
+      const elegirFormato = (nuevo) => {
+        formato = nuevo
+        for (const b of formatos.children) b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === formato))
+      }
+      formatos.append(opcion('TXT', () => elegirFormato('txt')), opcion('SRT', () => elegirFormato('srt')))
+      elegirFormato('txt')
+      const orden = { creador: 0, automático: 1, traducido: 2 }
+      const nombres = new Intl.DisplayNames(['es'], { type: 'language' })
+      for (const pista of pistas) {
+        try { pista.etiqueta = nombres.of(pista.idioma || pista.codigo) }
+        catch { pista.etiqueta = pista.nombre }
+      }
+      const prioridad = (pista) => (pista.idioma || pista.codigo).split('-')[0] === navigator.language.split('-')[0] ? 0 : 1
+      pistas.sort((a, b) => orden[a.tipo] - orden[b.tipo] || prioridad(a) - prioridad(b) || a.etiqueta.localeCompare(b.etiqueta, 'es'))
+      function pintar() {
+        const consulta = buscar.value.trim().toLocaleLowerCase('es')
+        lista.replaceChildren(...pistas.filter((p) => (p.etiqueta + ' ' + p.nombre + ' ' + p.codigo + ' ' + p.tipo).toLocaleLowerCase('es').includes(consulta))
+          .map((p) => opcion(p.etiqueta + ' · ' + p.tipo, () => ejecutar('subtitulos', recurso, undefined, { idioma: p.codigo, formato }))))
+      }
+      buscar.oninput = pintar
+      pintar()
+      avisoPistas.textContent = 'Subtítulos de YouTube'
+      menu.replaceChildren(avisoPistas, buscar, formatos, ...local, lista)
+      ubicarMenu(boton)
+      buscar.focus({ preventScroll: true })
+    } catch (error) {
+      if (turno === generacion && !menu.hidden) avisoPistas.textContent = error.message
+    }
   }
 
   async function opciones(boton, accion) {
     const recurso = media
     const turno = ++generacion
+    menu.classList.remove('voz')
     if (!menu.hidden && menu.dataset.accion === accion) { menu.hidden = true; return }
     menu.hidden = true
     try {
@@ -104,17 +188,8 @@
       }
       if (turno !== generacion) return
       menu.dataset.accion = accion
-      menu.replaceChildren(...acciones.map(([texto, tarea, carpeta]) => {
-        const op = document.createElement('button')
-        op.type = 'button'
-        op.textContent = texto
-        op.addEventListener('click', (e) => { if (e.isTrusted) ejecutar(tarea, recurso, carpeta) })
-        return op
-      }))
-      const r = boton.getBoundingClientRect()
-      menu.hidden = false
-      menu.style.left = Math.max(4, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 4)) + 'px'
-      menu.style.top = Math.max(4, r.bottom + menu.offsetHeight + 4 < innerHeight ? r.bottom + 4 : r.top - menu.offsetHeight - 4) + 'px'
+      menu.replaceChildren(...acciones.map(([texto, tarea, carpeta]) => opcion(texto, () => ejecutar(tarea, recurso, carpeta))))
+      ubicarMenu(boton)
       menu.querySelector('button')?.focus({ preventScroll: true })
     } catch (e) { informar(e.message) }
   }
@@ -137,7 +212,7 @@
     return b
   }
   icono('Guardar en biblioteca', 'M6 3h12v18l-6-4-6 4z', (b) => opciones(b, 'guardar'))
-  const voz = icono('Transcribir audio', 'M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4', () => ejecutar('transcribir', media))
+  const voz = icono('Transcribir audio', 'M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4', (b) => opcionesVoz(b))
   icono('Descargar', 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4', (b) => {
     if (media.tipo === 'video') opciones(b, 'descargar')
     else ejecutar('descargar', media)
