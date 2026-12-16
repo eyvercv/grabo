@@ -5,7 +5,7 @@
 <p align="center">
   <b>What you see, on your disk.</b><br>
   <i>Save the video, photo or GIF you have open on any website, with one button.</i><br>
-  <sub>Version 2.2.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/media-downloader/">Website</a> · <a href="https://github.com/eyvercv/media-downloader">Star the project</a></sub>
+  <sub>Version 2.2.1 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">Download</a> · <a href="https://eyver.my/grabo/">Website</a> · <a href="https://github.com/eyvercv/grabo">Star the project</a></sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ Grabo is a Chrome extension with a **side panel**. Open it with the icon or `Alt
 | `iconos/` | `grabo.svg` and the PNG icons |
 | `marca/` | logo, tokens, brand guidelines and video |
 | `test/` | unit, end-to-end, real-site and screenshot scripts |
-| `docs/` | the [website](https://eyver.my/media-downloader/), the README images (`docs/imagenes/`) and what generates them (`docs/fuente/`) |
+| `docs/` | the [website](https://eyver.my/grabo/), the README images (`docs/imagenes/`) and what generates them (`docs/fuente/`) |
 
 ## Local library
 
@@ -120,13 +120,13 @@ Biblioteca keeps bookmarks and selected text. Transcripts are stored under `Down
 
 ## Install
 
-1. Download [`grabo.zip`](https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip) and unzip it in a folder you will keep (or clone this repository).
+1. Download [`grabo.zip`](https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip) and unzip it in a folder you will keep (or clone this repository).
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. **Load unpacked** → pick the unzipped folder.
 4. For videos, open `motor\instalar.bat` once (it needs [Python](https://www.python.org/downloads/)) and reload the extension. There is nothing to keep running.
 5. Click the Grabo icon or press `Alt+Shift+A` to open the panel.
 
-Coming from Media Downloader (1.5.0 or earlier): Grabo is the same extension under a new name. Remove the old one and load the new folder; from 1.5.0 it keeps its ID and the engine, which only needs `motor\instalar.bat` again if you move its folder. New downloads go to `Downloads/Grabo/`; the old folder stays where it is.
+Upgrading from 1.5.0 or earlier? Remove the old one and load the new folder; from 1.5.0 it keeps its ID and the engine, which only needs `motor\instalar.bat` again if you move its folder. New downloads go to `Downloads/Grabo/`; the old folder stays where it is.
 
 Tests for the pure functions: `node --test test/`. Engine: `python motor/test_motor.py`. End to end, with the real extension in Edge and real downloads: `PLAYWRIGHT_DIR=<folder with playwright> node test/e2e.mjs`. Against ten real sites: `PLAYWRIGHT_DIR=<folder with playwright> node test/sitios.mjs`. Screenshots: `PLAYWRIGHT_DIR=<folder with playwright> node test/capturas.mjs`. The README images are regenerated with `node docs/fuente/generar.mjs`.
 

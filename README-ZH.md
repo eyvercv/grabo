@@ -5,7 +5,7 @@
 <p align="center">
   <b>你所看到的，存进硬盘。</b><br>
   <i>一键保存你在任意网站上打开的视频、图片或 GIF。</i><br>
-  <sub>版本 2.2.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/media-downloader/">网站</a> · <a href="https://github.com/eyvercv/media-downloader">点个星标</a></sub>
+  <sub>版本 2.2.1 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">下载</a> · <a href="https://eyver.my/grabo/">网站</a> · <a href="https://github.com/eyvercv/grabo">点个星标</a></sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ Grabo 是一个带 **侧边栏** 的 Chrome 扩展。点击图标或按 `Alt+Shi
 | `iconos/` | `grabo.svg` 和 PNG 图标 |
 | `marca/` | 标志、设计变量、品牌手册和视频 |
 | `test/` | 单元测试、端到端测试、真实网站测试和截图脚本 |
-| `docs/` | [网站](https://eyver.my/media-downloader/)、README 图片（`docs/imagenes/`）及其生成源（`docs/fuente/`） |
+| `docs/` | [网站](https://eyver.my/grabo/)、README 图片（`docs/imagenes/`）及其生成源（`docs/fuente/`） |
 
 ## 本地资料库
 
@@ -120,13 +120,13 @@ Grabo 是一个带 **侧边栏** 的 Chrome 扩展。点击图标或按 `Alt+Shi
 
 ## 安装
 
-1. 下载 [`grabo.zip`](https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip) 并解压到一个会长期保留的文件夹（或克隆本仓库）。
+1. 下载 [`grabo.zip`](https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip) 并解压到一个会长期保留的文件夹（或克隆本仓库）。
 2. 打开 `chrome://extensions` 并开启 **开发者模式**。
 3. **加载已解压的扩展程序** → 选择解压后的文件夹。
 4. 要下载视频，请运行一次 `motor\instalar.bat`（需要 [Python](https://www.python.org/downloads/)），然后重新加载扩展。无需保持任何程序运行。
 5. 点击 Grabo 图标或按 `Alt+Shift+A` 打开面板。
 
-从 Media Downloader（1.5.0 或更早）升级：Grabo 是同一个扩展，只是换了名称。请移除旧版本并加载新文件夹；自 1.5.0 起 ID 和引擎保持不变，只有移动了引擎所在文件夹时才需要再次运行 `motor\instalar.bat`。新的下载保存到 `下载/Grabo/`；旧文件夹保留在原处。
+从 1.5.0 或更早版本升级：请移除旧版本并加载新文件夹；自 1.5.0 起 ID 和引擎保持不变，只有移动了引擎所在文件夹时才需要再次运行 `motor\instalar.bat`。新的下载保存到 `下载/Grabo/`；旧文件夹保留在原处。
 
 纯函数测试：`node --test test/`。引擎：`python motor/test_motor.py`。端到端（在 Edge 中加载真实扩展并进行真实下载）：`PLAYWRIGHT_DIR=<含 playwright 的文件夹> node test/e2e.mjs`。在十个真实网站上测试：`PLAYWRIGHT_DIR=<含 playwright 的文件夹> node test/sitios.mjs`。截图：`PLAYWRIGHT_DIR=<含 playwright 的文件夹> node test/capturas.mjs`。README 图片用 `node docs/fuente/generar.mjs` 重新生成。
 

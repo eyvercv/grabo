@@ -5,7 +5,7 @@
 <p align="center">
   <b>Lo que ves, a tu disco.</b><br>
   <i>Guarda con un botón el vídeo, la foto o el GIF que tienes abierto en cualquier web.</i><br>
-  <sub>Versión 2.2.0 · <a href="https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip">Descargar</a> · <a href="https://eyver.my/media-downloader/">Web</a> · <a href="https://github.com/eyvercv/media-downloader">Dar una estrella</a></sub>
+  <sub>Versión 2.2.1 · <a href="https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip">Descargar</a> · <a href="https://eyver.my/grabo/">Web</a> · <a href="https://github.com/eyvercv/grabo">Dar una estrella</a></sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ Grabo es una extensión de Chrome con **panel lateral**. Se abre con el icono o 
 | `iconos/` | `grabo.svg` y los iconos PNG |
 | `marca/` | logo, tokens, manual de marca y vídeo |
 | `test/` | pruebas unitarias, de punta a punta, en webs reales y capturas |
-| `docs/` | la [web](https://eyver.my/media-downloader/), las imágenes del README (`docs/imagenes/`) y lo que las genera (`docs/fuente/`) |
+| `docs/` | la [web](https://eyver.my/grabo/), las imágenes del README (`docs/imagenes/`) y lo que las genera (`docs/fuente/`) |
 
 ## Biblioteca local
 
@@ -120,13 +120,13 @@ La Biblioteca conserva marcadores y textos seleccionados. Las transcripciones qu
 
 ## Instalar
 
-1. Descarga [`grabo.zip`](https://github.com/eyvercv/media-downloader/releases/latest/download/grabo.zip) y descomprímelo en una carpeta que vayas a conservar (o clona este repositorio).
+1. Descarga [`grabo.zip`](https://github.com/eyvercv/grabo/releases/latest/download/grabo.zip) y descomprímelo en una carpeta que vayas a conservar (o clona este repositorio).
 2. Abre `chrome://extensions` y activa **Modo de desarrollador**.
 3. **Cargar descomprimida** → elige la carpeta descomprimida.
 4. Para los vídeos, abre una vez `motor\instalar.bat` (necesita [Python](https://www.python.org/downloads/)) y vuelve a cargar la extensión. No hay que dejar nada encendido.
 5. Pulsa el icono de Grabo o `Alt+Shift+A` para abrir el panel.
 
-Si vienes de Media Downloader (1.5.0 o anterior): Grabo es la misma extensión con otro nombre. Quita la anterior y carga la carpeta nueva; desde la 1.5.0 conserva el identificador y el motor, que solo necesita `motor\instalar.bat` otra vez si mueves su carpeta. Las descargas nuevas van a `Descargas/Grabo/`; la carpeta anterior se queda donde está.
+Si vienes de la versión 1.5.0 o anterior: Quita la anterior y carga la carpeta nueva; desde la 1.5.0 conserva el identificador y el motor, que solo necesita `motor\instalar.bat` otra vez si mueves su carpeta. Las descargas nuevas van a `Descargas/Grabo/`; la carpeta anterior se queda donde está.
 
 Pruebas de las funciones puras: `node --test test/`. Motor: `python motor/test_motor.py`. De punta a punta, con la extensión real en Edge y descargas reales: `PLAYWRIGHT_DIR=<carpeta con playwright> node test/e2e.mjs`. En diez webs reales: `PLAYWRIGHT_DIR=<carpeta con playwright> node test/sitios.mjs`. Capturas: `PLAYWRIGHT_DIR=<carpeta con playwright> node test/capturas.mjs`. Las imágenes del README se regeneran con `node docs/fuente/generar.mjs`.
 
