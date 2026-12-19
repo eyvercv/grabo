@@ -3,7 +3,7 @@
  "musica": [
   {
    "archivo": "~/Sonidos/canciones/[Playful] Paper Planes - M.I.A..mp3",
-   "desde": 96.372,
+   "desde": 99.922,
    "en": 0,
    "hasta": 17,
    "fundido": 0.4
@@ -12,7 +12,7 @@
  "efectos": [
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
-   "t": 3.1,
+   "t": 3.47,
    "db": -8
   },
   {
@@ -27,28 +27,64 @@
   },
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
-   "t": 8.9,
+   "t": 8.87,
    "db": -8
   },
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Single Camera Click.MP3",
-   "t": 10.3,
+   "t": 10.619,
    "db": -8
   },
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Single Camera Click.MP3",
-   "t": 11.4,
+   "t": 11.552,
    "db": -8
   },
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Shutter X Woosh.MP3",
-   "t": 12.7,
+   "t": 12.939,
    "db": -8
   },
   {
    "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Ding.WAV",
-   "t": 15.1,
+   "t": 14.937,
    "db": -9
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
+   "t": 6.77,
+   "db": -10,
+   "relleno": true
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Mouse Click.WAV",
+   "t": 9.126,
+   "db": -6,
+   "relleno": true
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
+   "t": 9.27,
+   "db": -10,
+   "relleno": true
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Mouse Click.WAV",
+   "t": 9.659,
+   "db": -6,
+   "relleno": true
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Mouse Click.WAV",
+   "t": 13.192,
+   "db": -6,
+   "relleno": true
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
+   "t": 9.903,
+   "db": -10,
+   "relleno": true
   }
  ],
  "video": "grabo.mp4",
