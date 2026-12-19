@@ -1,0 +1,57 @@
+{
+ "dura": 17,
+ "musica": [
+  {
+   "archivo": "~/Sonidos/canciones/[Playful] Paper Planes - M.I.A..mp3",
+   "desde": 96.372,
+   "en": 0,
+   "hasta": 17,
+   "fundido": 0.4
+  }
+ ],
+ "efectos": [
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
+   "t": 3.1,
+   "db": -8
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Mouse Click.WAV",
+   "t": 6.2,
+   "db": -4
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Timer.WAV",
+   "t": 6.5,
+   "db": -16
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Woosh.WAV",
+   "t": 8.9,
+   "db": -8
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Single Camera Click.MP3",
+   "t": 10.3,
+   "db": -8
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Single Camera Click.MP3",
+   "t": 11.4,
+   "db": -8
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Grid Trend SFX/Shutter X Woosh.MP3",
+   "t": 12.7,
+   "db": -8
+  },
+  {
+   "archivo": "~/Sonidos/gumroad-harrisonniap/sfx-essentials/Essentials SFX Pack/Ding.WAV",
+   "t": 15.1,
+   "db": -9
+  }
+ ],
+ "video": "grabo.mp4",
+ "salida": "video-final.mp4",
+ "lufs": -14
+}
